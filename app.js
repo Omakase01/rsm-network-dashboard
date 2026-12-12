@@ -858,6 +858,6 @@
   $('dateInput').max = bkkDate();
   try { if (localStorage.getItem('rsm-view') === 'report') showView('report'); } catch (e) { /* ไม่มี storage */ }
   loadOwners().finally(poll);
-  setInterval(poll, 10000);
+  setInterval(poll, 60000);
   setInterval(loadOwners, 60000);
 })();
