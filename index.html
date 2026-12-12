@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>RSM Network — การใช้งานอินเทอร์เน็ต</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="kinds.css?v=1">
+<style>.range .xport{display:flex;gap:8px;flex-wrap:wrap}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"></path></svg></div>
+      <span class="brand-name">RSM Network</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="มุมมอง">
+      <button class="tab on" id="tabLive" type="button">ภาพรวมวันนี้</button>
+      <button class="tab" id="tabReport" type="button">รายงานตามช่วงเวลา</button>
+    </nav>
+    <div class="status"><span class="live-pill"><span id="liveDot" class="dot"></span><span id="liveText">กำลังเชื่อมต่อ…</span></span><span id="updatedAt" class="faint"></span></div>
+  </header>
+
+  <section class="hero-title">
+    <p class="eyebrow">ข้อมูลจาก FortiGate ผ่าน Fastvue Syslog</p>
+    <h1>การใช้งานอินเทอร์เน็ตของพนักงาน. <span>ทุกเครื่อง ทุกปลายทาง แบบเรียลไทม์</span></h1>
+  </section>
+
+  <!-- ============================ LIVE ============================ -->
+  <section id="viewLive">
+    <div class="toolbar">
+      <label class="field">วันที่ <input id="dateInput" type="date"></label>
+      <button id="refreshBtn" class="btn" type="button">รีเฟรช</button>
+    </div>
+    <div id="liveNotice" class="notice hidden"></div>
+
+    <div class="bento">
+      <div class="card hero s2 r2">
+        <div class="label">ปริมาณใช้งานรวม</div>
+        <div>
+          <div id="kBytes" class="hero-value">—</div>
+          <p id="kBytesSub" class="hero-sub">—</p>
+        </div>
+        <div class="hero-foot">
+          <div><div class="label">ช่วงข้อมูล</div><div id="rangeText" class="hero-meta">—</div></div>
+        </div>
+      </div>
+      <div class="card kpi"><div class="label">เครื่องที่ใช้งานวันนี้</div><div id="kDevices" class="value">—</div><div id="kDevicesSub" class="sub">—</div></div>
+      <div class="card kpi"><div class="label">ระบุชื่อพนักงานได้</div><div id="kOwners" class="value">—</div><div><div class="progress"><i id="kOwnersBar" style="width:0"></i></div><div id="kOwnersSub" class="sub">—</div></div></div>
+      <div class="card kpi off"><div class="label">นอกเวลางาน / ไม่เกี่ยวกับงาน</div><div id="kOff" class="value small-value">—</div><div id="kOffSub" class="sub">—</div></div>
+      <div class="card kpi blue"><div class="label">Data source</div><div class="value src">FortiGate 70G → Fastvue → Agent v3</div><div class="sub">ส่งขึ้นเว็บทุก 10 วินาที</div></div>
+
+      <div class="card s4">
+        <div class="card-head"><h2>ประเภทอุปกรณ์</h2><span id="kindNote" class="small muted"></span></div>
+        <div id="kindGrid" class="kinds"></div>
+        <div id="kindBar" class="kbar" aria-hidden="true"></div>
+      </div>
+
+      <div class="card s2">
+        <div class="card-head"><h2>ปริมาณการใช้งานรายชั่วโมง</h2><span id="hourTotal" class="small muted"></span></div>
+        <div id="hourChart" class="hchart"></div>
+        <div class="legend"><span><i style="background:var(--bar)"></i>ในเวลางาน</span><span><i style="background:var(--bar-off)"></i>นอกเวลางาน</span><span id="workHoursText"></span></div>
+      </div>
+      <div class="card s2">
+        <div class="card-head"><h2>เว็บไซต์ / บริการที่ใช้มากที่สุด</h2><span id="topNote" class="small muted"></span></div>
+        <div id="topServices" class="rank"><div class="empty">กำลังโหลด…</div></div>
+      </div>
+
+      <div class="card s4">
+        <div class="card-head"><h2>ใครเปิด Facebook, TikTok, Shopee ฯลฯ</h2><span id="svcNote" class="small muted">บริการที่ไม่เกี่ยวกับงาน · คลิกชื่อเครื่องหรือ "ดูทั้งหมด"</span></div>
+        <div id="svcList"><div class="empty">กำลังโหลด…</div></div>
+      </div>
+
+      <div class="card s4">
+        <div class="card-head"><h2>พนักงานและอุปกรณ์</h2><span id="devCount" class="small muted"></span></div>
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="ค้นหาชื่อ, รหัสพนักงาน, IP, MAC, ชื่อเครื่อง">
+          <select id="sortSelect" aria-label="เรียงตาม">
+            <option value="bytes">เรียง: ใช้งานมากสุด</option>
+            <option value="recent">เรียง: ใช้งานล่าสุด</option>
+            <option value="off">เรียง: นอกเวลางานมากสุด</option>
+            <option value="nonwork">เรียง: ไม่เกี่ยวกับงานมากสุด</option>
+            <option value="name">เรียง: ชื่อ ก-ฮ</option>
+          </select>
+        </div>
+        <div id="chips" class="filters"></div>
+        <div class="table-wrap scroll">
+          <table>
+            <thead><tr><th>ผู้ใช้</th><th class="col-net">IP / MAC</th><th class="num">ใช้งานวันนี้</th><th>สถานะ</th><th class="num">ล่าสุด</th></tr></thead>
+            <tbody id="devRows"><tr><td colspan="5" class="empty">กำลังโหลดข้อมูล…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <details id="extBox" class="card s4 hidden">
+        <summary><span>IP ภายนอกที่ติดต่อเข้ามา (ไม่ใช่เครื่องในบริษัท) <span id="extCount" class="small muted"></span></span></summary>
+        <p class="small muted" style="margin-top:0">การเชื่อมต่อจากอินเทอร์เน็ตเข้ามาที่ FortiGate เช่น Remote Desktop หรือการสแกนพอร์ต แสดง 100 รายการที่มีการเชื่อมต่อมากที่สุด</p>
+        <div class="table-wrap"><table><thead><tr><th>IP ต้นทาง</th><th>เจ้าของ IP</th><th class="num">ครั้ง</th><th class="num">ปริมาณ</th><th class="num">ล่าสุด</th></tr></thead><tbody id="extRows"></tbody></table></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============================ REPORT ============================ -->
+  <section id="viewReport" class="hidden">
+    <div class="card range-card">
+      <div class="card-head"><h2>เลือกช่วงวันและเวลา</h2><span class="small muted">ดึงรายงานแล้วเลือก: แบบง่าย (ทุกคนอ่านได้) · ละเอียด (IT) · Excel แบบเดิม</span></div>
+      <form id="rangeForm" class="range">
+        <div class="grp"><span>ตั้งแต่</span><div><input id="rStartDate" type="date" required aria-label="วันที่เริ่ม"><select id="rStartHour" aria-label="เวลาเริ่ม"></select></div></div>
+        <span class="arrow">→</span>
+        <div class="grp"><span>ถึง</span><div><input id="rEndDate" type="date" required aria-label="วันที่สิ้นสุด"><select id="rEndHour" aria-label="เวลาสิ้นสุด"></select></div></div>
+        <button id="rRun" class="btn primary" type="submit">ดึงรายงาน</button>
+        <span class="spacer"></span>
+        <div class="xport" role="group" aria-label="ดาวน์โหลดรายงาน">
+          <button id="reportSimple" class="btn" type="button" disabled title="หน้าสรุปอ่านง่ายสำหรับบุคคลทั่วไป พิมพ์ / บันทึก PDF หรือดาวน์โหลด Excel ได้">รายงานแบบง่าย</button>
+          <button id="reportIT" class="btn" type="button" disabled title="Excel ละเอียดสำหรับ IT: IP, MAC, ชนิดเครื่อง, การเชื่อมต่อ, รายชั่วโมง, ทุกบริการ, ถูกบล็อก">รายงานละเอียด (IT)</button>
+          <button id="reportCsv" class="btn" type="button" disabled title="Excel รูปแบบเดิม">Excel แบบเดิม</button>
+        </div>
+      </form>
+      <div id="rPresets" class="presets"></div>
+    </div>
+    <div id="reportNotice" class="notice hidden"></div>
+    <div class="bento">
+      <div class="card kpi"><div class="label">เครื่องที่ใช้งานในช่วงที่เลือก</div><div id="rPeople" class="value">—</div><div id="rPeopleSub" class="sub">—</div></div>
+      <div class="card kpi off"><div class="label">ใช้งานนอกเวลางาน</div><div id="rOff" class="value">—</div><div id="rOffSub" class="sub">—</div></div>
+      <div class="card kpi warn"><div class="label">ใช้บริการที่ไม่เกี่ยวกับงาน</div><div id="rNw" class="value">—</div><div id="rNwSub" class="sub">—</div></div>
+      <div class="card kpi"><div class="label">ถูก Web Filter บล็อก</div><div id="rBlocked" class="value">—</div><div class="sub">ครั้ง</div></div>
+      <div class="card s4">
+        <div class="card-head"><h2>สรุปรายบุคคล</h2><span id="reportWindow" class="small muted"></span></div>
+        <div class="filters">
+          <input id="reportSearch" type="search" placeholder="ค้นหาชื่อ, รหัสพนักงาน, IP, MAC">
+        </div>
+        <div id="reportChips" class="filters"></div>
+        <div class="table-wrap scroll">
+          <table>
+            <thead><tr><th>ผู้ใช้</th><th class="num">ใช้งานรวม</th><th class="num">นอกเวลางาน</th><th>ช่วงที่ใช้นอกเวลา</th><th class="num">ไม่เกี่ยวกับงาน</th><th>บริการที่ไม่เกี่ยวกับงาน</th><th class="num">บล็อก</th></tr></thead>
+            <tbody id="reportRows"><tr><td colspan="7" class="empty">เลือกวันที่เพื่อดูรายงาน</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card s2">
+        <div class="card-head"><h2>ใครเปิด Facebook, TikTok, Shopee ฯลฯ</h2><span class="small muted">ในช่วงที่เลือก · คลิกเพื่อดูทั้งหมด</span></div>
+        <div id="rSvcList"><div class="empty">ยังไม่มีข้อมูล</div></div>
+      </div>
+      <div class="card s2">
+        <div class="card-head"><h2>บริการที่ใช้มากที่สุดในช่วงที่เลือก</h2><span id="reportClass" class="small muted"></span></div>
+        <div id="reportProviders" class="rank"><div class="empty">ยังไม่มีข้อมูล</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">ชื่อพนักงานจับคู่ด้วย MAC จาก Google Sheet (Inventory) · ชื่อเว็บไซต์ถอดจาก IP ปลายทาง จึงเป็นค่าประมาณ</div>
+</div>
+
+<div id="drawer" class="drawer" aria-hidden="true">
+  <div class="backdrop" data-close="1"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <div class="dhead">
+      <div><h3 id="dTitle">รายละเอียด</h3><div id="dSub" class="small muted"></div><div id="dTags" style="margin-top:6px"></div></div>
+      <button class="close" type="button" data-close="1" aria-label="ปิด">✕</button>
+    </div>
+    <div id="dBody"></div>
+  </div>
+</div>
+<script src="api-shim.js?v=1"></script>
+<script src="kinds.js?v=2"></script>
+<script src="report-export.js?v=2"></script>
+<script src="ui-tweaks.js?v=1"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>

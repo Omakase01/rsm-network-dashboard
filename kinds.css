@@ -1,0 +1,18 @@
+/* ประเภทอุปกรณ์ (ใช้คู่กับ kinds.js) */
+.kinds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid transparent;border-radius:16px;padding:16px 18px;cursor:pointer;color:var(--text);min-width:0;transition:background .15s,border-color .15s}
+.kcard:hover{background:var(--surface3)}
+.kcard.on{border-color:var(--link);background:rgba(41,151,255,.12)}
+.kcard svg{margin-bottom:8px}
+.kcard b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.kcard span{font-size:13.5px;font-weight:600;color:#d1d1d6}
+.kcard small{font-size:12px;color:var(--muted);line-height:1.5}
+.kcard.k-mobile svg{color:#30d158}.kcard.k-windows svg{color:#2997ff}.kcard.k-mac svg{color:#d1d1d6}.kcard.k-printer svg{color:#64d2ff}.kcard.k-other svg{color:#ff9f0a}.kcard.k-unknown svg{color:#8e8e93}
+.kbar{display:flex;height:8px;border-radius:99px;overflow:hidden;margin-top:16px;background:var(--surface2);gap:2px}
+.kbar i{display:block;height:100%}
+.kbar .k-mobile{background:#30d158}.kbar .k-windows{background:#0a84ff}.kbar .k-mac{background:#d1d1d6}.kbar .k-printer{background:#64d2ff}.kbar .k-other{background:#ff9f0a}.kbar .k-unknown{background:#636366}
+.tag.kd{background:var(--surface2);color:#d1d1d6}
+.tag.kd.k-mobile{color:#30d158}.tag.kd.k-windows{color:#2997ff}.tag.kd.k-printer{color:#64d2ff}.tag.kd.k-other{color:#ff9f0a}
+@media (max-width:1000px){.kinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.kcard b{font-size:26px}}
+.kcard:disabled{opacity:.45;cursor:default}
