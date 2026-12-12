@@ -2,7 +2,7 @@
    แก้หน้าตา Excel ได้ที่ไฟล์นี้ไฟล์เดียว โดยไม่ต้องแตะ report-export.js */
 window.RSMSimpleXlsx = function (D, doc, R) {
   'use strict';
-  const { XL, n, MB, bytes, fmtN, windowText, nowText, offMin, nwMin, coverageNote, insights, spanText, thaiDate, hourBuckets, save, fileTag } = R;
+  const { XL, n, MB, bytes, fmtN, windowText, nowText, offMin, nwMin, coverageNote, insights, spanText, thaiDate, save, fileTag } = R;
 
     // สไตล์: 7 หัวเรื่อง, 8 ตัวเทา, 9 ป้าย KPI, 10 ค่า KPI, 11 ข้อความมีกรอบ, 12 MB มีกรอบ, 13 จำนวนมีกรอบ,
     // 14/15/16 สถานะ ควรตรวจสอบ/ปกติ/IT, 17 หัวตาราง, 18 เปอร์เซ็นต์, 19 หัวข้อย่อย, 20 หมายเหตุ, 21 ตัวหนามีกรอบ
@@ -66,17 +66,27 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const cf2 = last2 > 3 ? [`<conditionalFormatting sqref="E4:E${last2}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF5B9BD5"/></dataBar></cfRule></conditionalFormatting>`,
       `<conditionalFormatting sqref="F4:F${last2}"><cfRule type="dataBar" priority="2"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
 
-    // ---------- แผ่น 3: รายชั่วโมง (heatmap)
-    const B2 = hourBuckets(r);
-    const keys = B2.keys;
-    const lab = (k) => (B2.daily ? thaiDate(k, false) : `${k.slice(11, 13)}:00`);
-    const hmap = (p) => { const m = new Map(); (p.hourly || []).forEach((h) => { const k = B2.daily ? String(h.t).slice(0, 10) : String(h.t).slice(0, 13); m.set(k, (m.get(k) || 0) + n(h.bytes)); }); return m; };
-    const s3 = [[S(`การใช้งาน${B2.daily ? 'รายวัน' : 'รายชั่วโมง'} (MB) — สีเข้ม = ใช้มาก`, 19)], [S(`${windowText(r)}${B2.daily ? '' : ` · ช่องที่อยู่นอก ${D.cfg.text} คือนอกเวลางาน`}`, 8)],
-      [S('ชื่อ', 17), S('สถานะ', 17), ...keys.map((k) => S(lab(k), 17)), S('รวม', 17)],
-      ...D.named.map((x) => { const m = hmap(x.p); return [S(x.w.name, 21), S(stT(x), stS(x)), ...keys.map((k) => S(mbv(m.get(k) || 0), 12)), S(mbv(x.p.bytes), 12)]; })];
-    const lastCol3 = col3(keys.length + 2); const last3 = s3.length;
-    function col3(i) { let c = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + ((i - 1) % 26)) + c; return c; }
-    const cf3 = keys.length && last3 > 3 ? [`<conditionalFormatting sqref="C4:${col3(keys.length + 1)}${last3}"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FFB7D3F7"/><color rgb="FF0B57D0"/></colorScale></cfRule></conditionalFormatting>`] : [];
+    // ---------- แผ่น 3: ช่วงที่ใช้งานไม่เกี่ยวกับงาน (แทน heatmap รายชั่วโมง — ผู้ใช้ขอ 2026-12-12)
+    // 1 แถว = 1 คน × 1 บริการที่ไม่เกี่ยวกับงาน · ช่วงเวลา = ครั้งแรก–ครั้งสุดท้ายที่พบในช่วงรายงาน (ระดับชั่วโมง โดยประมาณ)
+    const NW_MIN_ROW = 0.5 * MB; // ตัดรายการเล็กกว่า 0.5 MB ออก (ส่วนใหญ่เป็นการเชื่อมต่ออัตโนมัติของแอป)
+    const nwRows = [];
+    [...D.named, ...D.unnamed].forEach((x) => {
+      const list = (x.p.nonwork_providers || []).filter((e) => n(e.bytes) >= NW_MIN_ROW).sort((a, b) => n(b.bytes) - n(a.bytes));
+      if (!list.length) return;
+      list.forEach((e, i) => {
+        const off = n(e.off_hours_bytes); const tot = n(e.bytes);
+        nwRows.push([S(x.w.name || x.w.title, 21), S(x.w.id || '', 11), S(stT(x), stS(x)),
+          S(e.name, 28), S(e.category || '', 11), S(spanText(e.first_seen, e.last_seen) || '—', 11),
+          S(mbv(tot), 12), S(mbv(tot - off), 12), S(mbv(off), 12)]);
+      });
+    });
+    const s3 = [[S('ช่วงเวลาที่ใช้งานไม่เกี่ยวกับงาน — ใคร ใช้อะไร ช่วงไหน', 19)],
+      [S(`${windowText(r)} · ช่วงเวลา = ครั้งแรกถึงครั้งสุดท้ายที่พบในช่วงรายงาน (ระดับชั่วโมง โดยประมาณ) · นอกเวลางาน = นอก ${D.cfg.text} · หน่วย MB · ไม่แสดงรายการต่ำกว่า 0.5 MB`, 8)],
+      ['ชื่อ / เครื่อง', 'รหัสพนักงาน', 'สถานะ', 'บริการ', 'ประเภท', 'ช่วงเวลาที่ใช้', 'ปริมาณ', 'ในเวลางาน', 'นอกเวลางาน'].map((h) => S(h, 17)),
+      ...(nwRows.length ? nwRows : [[S('ไม่พบการใช้งานที่ไม่เกี่ยวกับงานในช่วงนี้', 11)]])];
+    const last3 = s3.length;
+    const m3 = ['A1:I1', 'A2:I2'];
+    const cf3 = nwRows.length ? [`<conditionalFormatting sqref="G4:G${last3}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
 
     // ---------- แผ่น 4: เครื่องไม่ระบุเจ้าของ
     const unk = D.unnamed.slice().sort((a, b) => n(b.p.bytes) - n(a.p.bytes));
@@ -87,7 +97,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const sheets = [
       { name: 'สรุป', noGrid: true, fit: 'page', portrait: true, cf: cf1, widths: [15, 15, 15, 15, 15, 15, 15, 15], rows: s1, merges: m1, heights: h1 },
       { name: 'รายบุคคล', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [6, 30, 13, 15, 14, 15, 12, 46, 13, 30, 16, 40], rows: s2, merges: ['A1:L1', 'A2:L2'], heights: { 1: 28, 3: 32 }, cf: cf2 },
-      { name: B2.daily ? 'รายวัน' : 'รายชั่วโมง', noGrid: true, fit: true, freeze: 3, widths: [30, 14, ...keys.map(() => (B2.daily ? 11 : 8)), 11], rows: s3, merges: [`A1:${lastCol3}1`, `A2:${lastCol3}2`], heights: { 1: 28, 3: 30 }, cf: cf3 },
+      { name: 'ไม่เกี่ยวกับงาน ช่วงไหน', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [30, 13, 15, 26, 18, 34, 11, 12, 12], rows: s3, merges: m3, heights: { 1: 28, 2: 30, 3: 30 }, cf: cf3 },
     ];
     if (unk.length) sheets.push({ name: 'ไม่ระบุเจ้าของ', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [40, 15, 13, 15, 13, 50], rows: s4, merges: ['A1:F1', 'A2:F2'], heights: { 1: 28, 3: 30 } });
     save(XL.book(sheets), `internet-report-simple_${fileTag(r)}.xlsx`, doc);
