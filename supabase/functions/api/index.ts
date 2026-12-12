@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
 
     const ingest = await isIngestAsync(req);
     const authedReader = ingest || await validDashboardToken(bearer(req));
-    if (req.method === 'GET' && url.searchParams.get('health') !== '1' && !authedReader) return json(req, 401, { error: 'Unauthorized' });
+    // อ่านข้อมูล (GET) เปิดสาธารณะตามที่ผู้ใช้ขอ (2026-12-12) — เขียน (POST) ยังต้องมี ingest token
 
     if (route === 'config') {
       if (req.method === 'GET') {
