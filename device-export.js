@@ -72,61 +72,68 @@
     });
   }
 
+  // จัดหน้าแบบหลายคอลัมน์ (ลิสต์เรียงอันดับ อ่านจากบนลงล่าง ซ้ายไปขวา) ให้ภาพไม่ยาว ส่งอีเมลง่าย
   function buildSheet(rows, meta) {
     const total = rows.reduce((s, r) => s + r.bytes, 0);
     const max = Math.max(1, ...rows.map((r) => r.bytes));
     const online = rows.filter((r) => r.online).length;
     const named = rows.filter((r) => !r.unknown).length;
     const top = rows[0];
-    const C = { ink: '#1f2937', mute: '#6b7280', faint: '#9ca3af', line: '#e5e7eb', zebra: '#f9fafb', accent: '#2563eb', top: '#ea580c' };
-    const tagStyle = (cls) => /\bbad\b/.test(cls) ? 'background:#fee2e2;color:#b91c1c'
-      : /\bnw\b/.test(cls) ? 'background:#ffedd5;color:#c2410c'
-      : /\boff\b/.test(cls) ? 'background:#ede9fe;color:#6d28d9' : 'background:#f3f4f6;color:#374151';
-    const kpi = (label, value, sub) => `<div style="flex:1;border:1px solid ${C.line};border-radius:14px;padding:14px 18px;background:#fff">
-        <div style="font-size:13px;color:${C.mute}">${label}</div>
-        <div style="font-size:26px;font-weight:700;color:${C.ink};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${value}</div>
-        ${sub ? `<div style="font-size:12px;color:${C.faint};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div>` : ''}</div>`;
+    const cols = rows.length <= 16 ? 2 : rows.length <= 75 ? 3 : 4;
+    const colW = 500;
+    const width = cols * colW + (cols - 1) * 14 + 56;
+    const per = Math.ceil(rows.length / cols);
+    const C = { ink: '#1f2937', mute: '#6b7280', faint: '#9ca3af', line: '#eceef2', zebra: '#f9fafb', accent: '#2563eb', top: '#ea580c' };
+    const dotColor = (cls) => /\bbad\b/.test(cls) ? '#dc2626' : /\bnw\b/.test(cls) ? '#f97316' : /\boff\b/.test(cls) ? '#7c3aed' : '#9ca3af';
+    const kpi = (label, value, sub) => `<div style="flex:1;min-width:0;border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px;background:#fff">
+        <div style="font-size:12px;color:${C.mute}">${label}</div>
+        <div style="font-size:21px;font-weight:700;color:${C.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${value}</div>
+        ${sub ? `<div style="font-size:11px;color:${C.faint};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div>` : ''}</div>`;
     const row = (r, i) => {
       const pct = total ? r.bytes / total * 100 : 0;
-      const w = Math.max(0.6, r.bytes / max * 100);
+      const w = Math.max(0.8, r.bytes / max * 100);
       const isTop = i < 3;
-      const sub = [r.id, r.sub || (r.unknown ? 'ยังไม่ผูกชื่อพนักงาน' : '')].filter(Boolean).join(' · ');
-      const tags = r.tags.map((t) => `<span style="display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:0 4px 3px 0;white-space:nowrap;${tagStyle(t.cls)}">${esc(t.text)}</span>`).join('');
-      return `<div style="display:grid;grid-template-columns:44px 300px 1fr 150px;align-items:center;gap:14px;padding:9px 16px;background:${i % 2 ? C.zebra : '#fff'};border-top:1px solid ${i && i % 10 === 0 ? '#d1d5db' : C.line}">
-        <div style="font-size:15px;font-weight:700;color:${isTop ? C.top : C.faint};text-align:right">${i + 1}</div>
+      const sub = [r.id, r.ip].filter(Boolean).join(' · ') || (r.unknown ? 'ยังไม่ผูกชื่อ' : '');
+      const dots = r.tags.map((t) => `<span title="${esc(t.text)}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor(t.cls)};margin-left:3px"></span>`).join('');
+      return `<div style="display:grid;grid-template-columns:28px 1fr 92px;align-items:center;gap:8px;padding:5px 12px;background:${i % 2 ? C.zebra : '#fff'};border-top:1px solid ${C.line}">
+        <div style="font-size:12px;font-weight:700;color:${isTop ? C.top : C.faint};text-align:right">${i + 1}</div>
         <div style="min-width:0">
-          <div style="font-size:15px;font-weight:600;color:${r.unknown ? C.mute : C.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.online ? '<span style="color:#16a34a">●</span> ' : ''}${esc(r.title)}</div>
-          <div style="font-size:12px;color:${C.faint};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}${sub ? ' · ' : ''}${esc(r.ip)}</div>
+          <div style="display:flex;align-items:center;gap:6px;min-width:0">
+            <span style="font-size:13px;font-weight:600;color:${r.unknown ? C.mute : C.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.title)}</span>${dots}
+            <span style="font-size:11px;color:${C.faint};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:auto">${esc(sub)}</span>
+          </div>
+          <div style="height:5px;background:#eef2f7;border-radius:3px;margin-top:3px;overflow:hidden"><div style="height:100%;width:${w.toFixed(1)}%;background:${isTop ? C.top : C.accent}"></div></div>
         </div>
-        <div style="min-width:0">
-          <div style="height:14px;background:#eef2f7;border-radius:7px;overflow:hidden"><div style="height:100%;width:${w.toFixed(1)}%;background:${isTop ? C.top : C.accent};border-radius:7px"></div></div>
-          ${tags ? `<div style="margin-top:5px;line-height:1">${tags}</div>` : ''}
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:16px;font-weight:700;color:${C.ink}">${fmtBytes(r.bytes)}</div>
-          <div style="font-size:12px;color:${C.faint}">${pct >= 0.1 ? pct.toFixed(1) : '<0.1'}% ของทั้งหมด</div>
+        <div style="text-align:right;line-height:1.15">
+          <div style="font-size:13px;font-weight:700;color:${C.ink}">${fmtBytes(r.bytes)}</div>
+          <div style="font-size:10px;color:${C.faint}">${pct >= 0.1 ? pct.toFixed(1) : '<0.1'}%</div>
         </div></div>`;
     };
-    return `<div style="font-family:inherit;color:${C.ink};background:#f3f4f6;padding:28px;width:1100px;box-sizing:border-box">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px">
-        <div><div style="font-size:26px;font-weight:700">ภาพรวมการใช้อินเทอร์เน็ตรายเครื่อง</div>
-          <div style="font-size:14px;color:${C.mute};margin-top:4px">${esc(meta.dateText)}${meta.extra ? ` · ${esc(meta.extra)}` : ''}</div></div>
-        <div style="font-size:12px;color:${C.mute};text-align:right">RSM Network · ข้อมูลจาก FortiGate<br>บันทึกภาพ ${esc(meta.made)} น.</div>
+    const lists = [];
+    for (let c = 0; c < cols; c++) {
+      const part = rows.slice(c * per, (c + 1) * per);
+      if (!part.length) continue;
+      lists.push(`<div style="width:${colW}px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;align-self:flex-start">
+        <div style="display:flex;justify-content:space-between;padding:7px 12px;background:#f3f4f6;font-size:11px;font-weight:600;color:${C.mute}">
+          <span>อันดับ ${c * per + 1}–${c * per + part.length}</span><span>ใช้งานวันนี้ · % ของทั้งหมด</span></div>
+        ${part.map((r, k) => row(r, c * per + k)).join('')}</div>`);
+    }
+    return `<div style="font-family:inherit;color:${C.ink};background:#f3f4f6;padding:22px 28px;width:${width}px;box-sizing:border-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px">
+        <div><div style="font-size:22px;font-weight:700">ภาพรวมการใช้อินเทอร์เน็ตรายเครื่อง</div>
+          <div style="font-size:13px;color:${C.mute};margin-top:2px">${esc(meta.dateText)}${meta.extra ? ` · ${esc(meta.extra)}` : ''}</div></div>
+        <div style="font-size:11px;color:${C.mute};text-align:right">RSM Network · ข้อมูลจาก FortiGate<br>บันทึกภาพ ${esc(meta.made)} น.</div>
       </div>
-      <div style="display:flex;gap:12px;margin-bottom:18px">
+      <div style="display:flex;gap:10px;margin-bottom:12px">
         ${kpi('จำนวนเครื่อง', `${rows.length} เครื่อง`, `ระบุชื่อแล้ว ${named} · ยังไม่ระบุ ${rows.length - named}`)}
         ${kpi('ใช้รวมทั้งหมด', fmtBytes(total), `เฉลี่ย ${fmtBytes(rows.length ? total / rows.length : 0)} ต่อเครื่อง`)}
         ${kpi('ใช้มากที่สุด', top ? esc(top.title) : '—', top ? `${fmtBytes(top.bytes)} · ${total ? (top.bytes / total * 100).toFixed(1) : 0}% ของทั้งหมด` : '')}
         ${kpi('ออนไลน์ตอนนี้', `${online} เครื่อง`, '')}
       </div>
-      <div style="background:#fff;border:1px solid ${C.line};border-radius:16px;overflow:hidden">
-        <div style="display:grid;grid-template-columns:44px 300px 1fr 150px;gap:14px;padding:10px 16px;background:#f9fafb;font-size:12px;font-weight:600;color:${C.mute}">
-          <div style="text-align:right">อันดับ</div><div>เครื่อง / ผู้ใช้</div><div>ปริมาณเทียบกับเครื่องที่ใช้มากที่สุด</div><div style="text-align:right">ใช้งานวันนี้</div></div>
-        ${rows.map(row).join('')}
-      </div>
-      <div style="font-size:12px;color:${C.mute};margin-top:12px;line-height:1.6">
-        เรียงจากใช้มากไปน้อย · แถบสีส้ม = 3 อันดับแรก · <span style="color:#16a34a">●</span> = ออนไลน์ตอนบันทึกภาพ ·
-        ป้าย: <span style="color:#c2410c">ไม่เกี่ยวกับงาน</span> / <span style="color:#6d28d9">นอกเวลา</span> / <span style="color:#b91c1c">ผิดปกติ หรือ บล็อก</span>
+      <div style="display:flex;gap:14px;align-items:flex-start">${lists.join('')}</div>
+      <div style="font-size:11px;color:${C.mute};margin-top:10px">
+        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · จุดหลังชื่อ:
+        <span style="color:#f97316">●</span> ใช้แอปไม่เกี่ยวกับงาน <span style="color:#7c3aed">●</span> ใช้นอกเวลางาน <span style="color:#dc2626">●</span> ผิดปกติ / ถูกบล็อก
       </div></div>`;
   }
 
@@ -156,7 +163,7 @@
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       const sheet = holder.firstElementChild;
 
-      const scale = sheet.scrollHeight > 6000 ? 1.5 : 2; // กันภาพใหญ่เกินขีดจำกัดของ canvas
+      const scale = sheet.scrollHeight > 3000 ? 1.5 : 2; // กันภาพใหญ่เกินขีดจำกัดของ canvas
       const canvas = await html2canvas(sheet, { backgroundColor: '#f3f4f6', scale, useCORS: true, logging: false,
         windowWidth: Math.max(document.documentElement.clientWidth, 1280) });
       const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
