@@ -74,6 +74,10 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const hourSet = new Set(); const daySet = new Set();
     r.people.forEach((p) => (p.hourly || []).forEach((h) => { if (n(h.bytes)) { hourSet.add(String(h.t).slice(11, 13)); daySet.add(String(h.t).slice(0, 10)); } }));
     const hours = [...hourSet].sort();
+    // วันที่มีข้อมูลนาทีจริง (Agent v3.4+) — วันอื่นยังไม่มีรายละเอียด ห้ามสรุปว่า "ทำงานปกติ"
+    const daysWithMin = new Set();
+    r.people.forEach((p) => (p.nonwork_minutes || []).forEach((e) => daysWithMin.add(String(e[0]).slice(0, 10))));
+    const noMinuteDays = [...daySet].filter((d) => !daysWithMin.has(d)).sort();
     const multiDay = daySet.size > 1;
     const wh = r.workHours || {};
     const isWorkAt = (date, hh) => {
@@ -84,7 +88,6 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const minRows = [];
     [...D.named, ...D.unnamed].forEach((x) => {
       const p = x.p; const nm = Array.isArray(p.nonwork_minutes) ? p.nonwork_minutes : null;
-      const legacy = !nm || (!nm.length && n(p.nonwork_bytes) > 0);
       const days = new Map(); // date -> {used: Map(hh->bytes), mins: Map(hh->min), apps: Map(name->{mins, spans})}
       const dayOf = (date) => { let d = days.get(date); if (!d) { d = { used: new Map(), mins: new Map(), apps: new Map() }; days.set(date, d); } return d; };
       (p.hourly || []).forEach((h) => { if (n(h.bytes)) { const d = dayOf(String(h.t).slice(0, 10)); const hh = String(h.t).slice(11, 13); d.used.set(hh, (d.used.get(hh) || 0) + n(h.bytes)); } });
@@ -96,6 +99,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
       });
       [...days.keys()].sort().forEach((date) => {
         const d = days.get(date);
+        const legacy = !nm || !daysWithMin.has(date);
         const total = [...d.mins.values()].reduce((s2, v) => s2 + v, 0);
         if (!x.w.name && !total) return; // เครื่องไม่ระบุเจ้าของ แสดงเฉพาะที่มีการใช้แอปไม่เกี่ยวกับงาน
         const cells = hours.map((hh) => {
@@ -106,27 +110,30 @@ window.RSMSimpleXlsx = function (D, doc, R) {
           return isWorkAt(date, hh) ? S('ทำงาน', 15) : S('ใช้นอกเวลา', 11);
         });
         const apps = [...d.apps.entries()].sort((a3, b3) => b3[1].mins - a3[1].mins);
-        const remark = legacy ? 'ไม่มีรายละเอียดนาที (ข้อมูลก่อนอัปเดต Agent v3.4)'
+        const nwList = (p.nonwork_providers || []).filter((e) => n(e.bytes) >= 0.5 * MB).slice(0, 3).map((e) => `${e.name} ${bytes(e.bytes)}`).join(', ');
+        const remark = legacy ? `ยังไม่มีรายละเอียดนาทีของวันนี้ (Agent ยังไม่อัปเดตเป็น v3.4)${nwList ? ` · พบ: ${nwList}` : ''}`
           : apps.length ? apps.map(([name, a3]) => `${shortName(name)} ${a3.mins} นาที (${a3.spans.join(', ')})`).join(' · ') : 'ทำงานปกติ ไม่พบการใช้แอปไม่เกี่ยวกับงาน';
-        minRows.push({ total, name: x.w.name || x.w.title, key: p.tracking_key || p.mac || (x.w.name || x.w.title), date,
+        minRows.push({ total, nwb: n(p.nonwork_bytes), name: x.w.name || x.w.title, key: p.tracking_key || p.mac || (x.w.name || x.w.title), date,
           row: [S(x.w.name || x.w.title, 21), S(stT(x), stS(x)), ...(multiDay ? [S(thaiDate(date, false), 11)] : []), ...cells, S(total, 13), S(remark, 11)],
           lines: Math.max(1, Math.ceil(remark.length / 70)) });
       });
     });
     // เรียง: คนที่รวมนาทีทั้งช่วงมากก่อน แล้วเรียงวัน
-    const personTotal = new Map(); minRows.forEach((e) => personTotal.set(e.key, (personTotal.get(e.key) || 0) + e.total));
+    const personTotal = new Map(); minRows.forEach((e) => personTotal.set(e.key, (personTotal.get(e.key) || 0) + e.total * 1e12 + e.nwb));
     minRows.sort((a2, b2) => (personTotal.get(b2.key) - personTotal.get(a2.key)) || a2.name.localeCompare(b2.name) || String(a2.key).localeCompare(String(b2.key)) || a2.date.localeCompare(b2.date));
     const lead = multiDay ? 3 : 2;
     const s3 = [[S('เวลาไหนทำงาน / เวลาไหนเข้าแอปไม่เกี่ยวกับงาน (รายชั่วโมง)', 19)],
+      ...(noMinuteDays.length ? [[S(`⚠ ${noMinuteDays.map((d) => thaiDate(d, false)).join(', ')}: ยังไม่มีข้อมูลนาที (ต้องรีสตาร์ท Agent เป็น v3.4) — ช่องจะแสดง "ใช้งาน" และหมายเหตุแสดงบริการที่พบแทน`, 20)]] : []),
       [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีที่ใช้ในชั่วโมงนั้น (ความละเอียดประมาณ ±1–2 นาที) · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${D.cfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
       [S('ชื่อ / เครื่อง', 17), S('สถานะ', 17), ...(multiDay ? [S('วันที่', 17)] : []), ...hours.map((hh) => S(`${hh}:00`, 17)), S('รวม (นาที)', 17), S('หมายเหตุ: ใช้อะไร กี่นาที ช่วงไหน', 17)],
       ...minRows.map((e) => e.row)];
     function col3(i) { let c = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + ((i - 1) % 26)) + c; return c; }
     const lastCol3 = col3(lead + hours.length + 1); const last3 = s3.length;
-    const m3 = [`A1:${lastCol3}1`, `A2:${lastCol3}2`];
-    const h3 = { 1: 28, 2: 30, 3: 30 }; minRows.forEach((e, i) => { h3[i + 4] = Math.max(22, e.lines * 16 + 6); });
+    const off3 = noMinuteDays.length ? 1 : 0; const hdr3 = 3 + off3;
+    const m3 = [`A1:${lastCol3}1`, `A2:${lastCol3}2`, ...(off3 ? [`A3:${lastCol3}3`] : [])];
+    const h3 = { 1: 28, 2: 30, [hdr3]: 30 }; if (off3) h3[3] = 30; minRows.forEach((e, i) => { h3[i + hdr3 + 1] = Math.max(22, e.lines * 16 + 6); });
     const totCol = col3(lead + hours.length);
-    const cf3 = minRows.length ? [`<conditionalFormatting sqref="${totCol}4:${totCol}${last3}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
+    const cf3 = minRows.length ? [`<conditionalFormatting sqref="${totCol}${hdr3 + 1}:${totCol}${last3}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
     const widths3 = [30, 14, ...(multiDay ? [14] : []), ...hours.map(() => 19), 11, 70];
 
     // ---------- แผ่น 4: เครื่องไม่ระบุเจ้าของ
@@ -138,7 +145,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const sheets = [
       { name: 'สรุป', noGrid: true, fit: 'page', portrait: true, cf: cf1, widths: [15, 15, 15, 15, 15, 15, 15, 15], rows: s1, merges: m1, heights: h1 },
       { name: 'รายบุคคล', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [6, 30, 13, 15, 14, 15, 12, 46, 13, 30, 16, 40], rows: s2, merges: ['A1:L1', 'A2:L2'], heights: { 1: 28, 3: 32 }, cf: cf2 },
-      { name: 'ทำงาน-ไม่เกี่ยวกับงาน รายชม.', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: widths3, rows: s3, merges: m3, heights: h3, cf: cf3 },
+      { name: 'ทำงาน-ไม่เกี่ยวกับงาน รายชม.', noGrid: true, fit: true, freeze: hdr3, filter: true, headerRow: hdr3, widths: widths3, rows: s3, merges: m3, heights: h3, cf: cf3 },
     ];
     if (unk.length) sheets.push({ name: 'ไม่ระบุเจ้าของ', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [40, 15, 13, 15, 13, 50], rows: s4, merges: ['A1:F1', 'A2:F2'], heights: { 1: 28, 3: 30 } });
     save(XL.book(sheets), `internet-report-simple_${fileTag(r)}.xlsx`, doc);
