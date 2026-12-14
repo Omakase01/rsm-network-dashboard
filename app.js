@@ -30,7 +30,7 @@
   const isPrivateIp = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(String(ip || ''));
   const isRandomMac = (mac) => { const m = normMac(mac); return m ? (parseInt(m.slice(0, 2), 16) & 2) === 2 : false; };
   const isInternal = (d) => d.internal === true || (d.internal !== false && (Boolean(d.mac) || (d.ips || []).some(isPrivateIp)));
-  const OFF_MIN = 5 * MB; const NW_MIN = 1 * MB;
+  const OFF_MIN = 5 * MB; const NW_MIN = 10 * MB; // ใช้แอปไม่เกี่ยวกับงานเกิน 10 MB ถึงแสดง
 
   // ---------------------------------------------------------------- owners
   const ownerOf = (mac) => S.owners[normMac(mac)] || null;
@@ -532,7 +532,7 @@
     $('reportNotice').className = 'notice info'; $('reportNotice').innerHTML = '<span class="spin"></span>กำลังรวมข้อมูลรายชั่วโมง…';
     $('reportRows').innerHTML = '<tr><td colspan="7" class="empty"><span class="spin"></span>กำลังโหลด…</td></tr>';
     try {
-      const r = await fetch(`/api/usage?start=${encodeURIComponent(rg.start)}&end=${encodeURIComponent(rg.end)}`, { cache: 'no-store', credentials: 'same-origin' });
+      const r = await fetch(`/api/usage?start=${encodeURIComponent(rg.start)}&end=${encodeURIComponent(rg.end)}&nwMb=10`, { cache: 'no-store', credentials: 'same-origin' });
       const data = await r.json().catch(() => null);
       if (seq !== S.reportSeq) return;
       if (!r.ok) throw new Error((data && data.error) || `ดึงรายงานไม่สำเร็จ (HTTP ${r.status})`);
