@@ -56,7 +56,9 @@
     return [...$('devRows').querySelectorAll('tr[data-key]')].map((tr) => {
       const td = tr.children;
       const who = td[0];
-      const tags = [...td[3].querySelectorAll('.tag')].map((t) => ({ cls: t.className, text: txt(t) }));
+      // ป้ายชนิดเครื่อง (kinds.js) ไม่ใช่สถานะ — แยกออกมาแสดงเป็นข้อความ
+      const kind = txt(td[3].querySelector('.tag.kd'));
+      const tags = [...td[3].querySelectorAll('.tag')].filter((t) => !t.classList.contains('kd')).map((t) => ({ cls: t.className, text: txt(t) }));
       const usageText = txt(td[2].querySelector('b'));
       return {
         title: txt(who.querySelector('b')),
@@ -69,6 +71,7 @@
         online: tags.some((t) => /\bon\b/.test(t.cls)),
         nw: tags.filter((t) => /\bnw\b/.test(t.cls)).reduce((m, t) => Math.max(m, parseBytes(t.text)), 0),
         tags: tags.filter((t) => !/\bon\b/.test(t.cls) && !/\bnw\b/.test(t.cls)),
+        kind,
         last: txt(td[4]),
       };
     });
@@ -96,7 +99,7 @@
       const pct = total ? r.bytes / total * 100 : 0;
       const w = Math.max(0.8, r.bytes / max * 100);
       const isTop = i < 3;
-      const sub = [r.id, r.ip].filter(Boolean).join(' · ') || (r.unknown ? 'ยังไม่ผูกชื่อ' : '');
+      const sub = [r.kind, r.id, r.ip].filter(Boolean).join(' · ') || (r.unknown ? 'ยังไม่ผูกชื่อ' : '');
       const nwPill = r.nw > 0 ? `<span style="flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#c2410c;white-space:nowrap">ไม่เกี่ยวกับงาน ${fmtBytes(r.nw)}</span>` : '';
       const dots = r.tags.map((t) => `<span title="${esc(t.text)}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor(t.cls)};margin-left:3px"></span>`).join('');
       return `<div style="display:grid;grid-template-columns:28px 1fr 92px;align-items:center;gap:8px;padding:5px 12px;background:${i % 2 ? C.zebra : '#fff'};border-top:1px solid ${C.line}">
