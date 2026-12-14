@@ -189,7 +189,7 @@ function buildReport(startSlot, endSlot, docs, legacyDates, offMin, nwMin) {
         p = { tracking_key: dev.k, mac: dev.mac || null, ips: new Set(), hostnames: new Set(), bytes: 0, sessions: 0,
           work_bytes: 0, off_hours_bytes: 0, off_hours_sessions: 0, off_hours_first: '', off_hours_last: '',
           first_seen: '', last_seen: '', nonwork_bytes: 0, nonwork_off_hours_bytes: 0,
-          providers: new Map(), blocked: new Map(), hourly: [] };
+          providers: new Map(), blocked: new Map(), hourly: [], nw_min: [] };
         people.set(dev.k, p);
       }
       (dev.ips || []).forEach((ip) => p.ips.add(ip));
@@ -208,17 +208,26 @@ function buildReport(startSlot, endSlot, docs, legacyDates, offMin, nwMin) {
           if (!p.off_hours_first || fs < p.off_hours_first) p.off_hours_first = fs;
           if (ls > p.off_hours_last) p.off_hours_last = ls;
         }
+        const mh = (dev.m && dev.m[hh]) || {};
         for (const [name, amt] of Object.entries((dev.p && dev.p[hh]) || {})) {
           const [category, nonwork] = catalog[name] || ['อื่น ๆ', false];
+          // Agent v3.4+: เวลาแรก/สุดท้ายระดับนาทีของบริการไม่เกี่ยวกับงาน
+          const mm = mh[name];
+          const pfs = mm && mm[1] ? `${date} ${mm[1]}:00` : fs; const pls = mm && mm[2] ? `${date} ${mm[2]}:59` : ls;
           let e = p.providers.get(name);
-          if (!e) { e = { name, category, nonwork: Boolean(nonwork), bytes: 0, off_hours_bytes: 0, first_seen: fs, last_seen: ls }; p.providers.set(name, e); }
+          if (!e) { e = { name, category, nonwork: Boolean(nonwork), bytes: 0, off_hours_bytes: 0, first_seen: pfs, last_seen: pls, minutes: 0 }; p.providers.set(name, e); }
           e.bytes += amt;
-          if (fs < e.first_seen) e.first_seen = fs;
-          if (ls > e.last_seen) e.last_seen = ls;
+          if (mm) e.minutes = (e.minutes || 0) + (Number(mm[0]) || 0);
+          if (pfs < e.first_seen) e.first_seen = pfs;
+          if (pls > e.last_seen) e.last_seen = pls;
           if (!work) e.off_hours_bytes += amt;
           if (nonwork) { p.nonwork_bytes += amt; if (!work) p.nonwork_off_hours_bytes += amt; }
           providerTotals.set(name, (providerTotals.get(name) || 0) + amt);
         }
+      }
+      // นาทีที่ใช้บริการไม่เกี่ยวกับงาน (ใช้งานจริง) รายชั่วโมง: [เวลา, บริการ, นาที, HH:MM แรก, HH:MM สุดท้าย, bytes]
+      for (const [name, v] of Object.entries((dev.m && dev.m[hh]) || {})) {
+        if (Array.isArray(v)) p.nw_min.push([`${date} ${hh}:00`, name, Number(v[0]) || 0, v[1] || '', v[2] || '', Number(v[3]) || 0]);
       }
       for (const [key, count] of Object.entries(blocked || {})) {
         const [host = '', category = '', action = ''] = key.split('\t');
@@ -247,6 +256,7 @@ function buildReport(startSlot, endSlot, docs, legacyDates, offMin, nwMin) {
       top_providers: providers.slice(0, 15),
       blocked: blocked.slice(0, 30), blocked_count: blocked.reduce((s, e) => s + e.count, 0),
       hourly: p.hourly,
+      nonwork_minutes: p.nw_min,
     };
   }).sort((a, b) => (b.nonwork_bytes + b.off_hours_bytes) - (a.nonwork_bytes + a.off_hours_bytes) || b.bytes - a.bytes);
 

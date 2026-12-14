@@ -2,7 +2,7 @@
    แก้หน้าตา Excel ได้ที่ไฟล์นี้ไฟล์เดียว โดยไม่ต้องแตะ report-export.js */
 window.RSMSimpleXlsx = function (D, doc, R) {
   'use strict';
-  const { XL, n, MB, bytes, fmtN, windowText, nowText, offMin, nwMin, coverageNote, insights, spanText, thaiDate, save, fileTag } = R;
+  const { XL, n, MB, bytes, fmtN, windowText, nowText, offMin, nwMin, coverageNote, insights, spanText, thaiDate, hourBuckets, save, fileTag } = R;
 
     // สไตล์: 7 หัวเรื่อง, 8 ตัวเทา, 9 ป้าย KPI, 10 ค่า KPI, 11 ข้อความมีกรอบ, 12 MB มีกรอบ, 13 จำนวนมีกรอบ,
     // 14/15/16 สถานะ ควรตรวจสอบ/ปกติ/IT, 17 หัวตาราง, 18 เปอร์เซ็นต์, 19 หัวข้อย่อย, 20 หมายเหตุ, 21 ตัวหนามีกรอบ
@@ -67,27 +67,60 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const cf2 = last2 > 3 ? [`<conditionalFormatting sqref="E4:E${last2}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF5B9BD5"/></dataBar></cfRule></conditionalFormatting>`,
       `<conditionalFormatting sqref="F4:F${last2}"><cfRule type="dataBar" priority="2"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
 
-    // ---------- แผ่น 3: ช่วงที่ใช้งานไม่เกี่ยวกับงาน (แทน heatmap รายชั่วโมง — ผู้ใช้ขอ 2026-12-12)
-    // 1 แถว = 1 คน × 1 บริการที่ไม่เกี่ยวกับงาน · ช่วงเวลา = ครั้งแรก–ครั้งสุดท้ายที่พบในช่วงรายงาน (ระดับชั่วโมง โดยประมาณ)
-    const NW_MIN_ROW = 0.5 * MB; // ตัดรายการเล็กกว่า 0.5 MB ออก (ส่วนใหญ่เป็นการเชื่อมต่ออัตโนมัติของแอป)
-    const nwRows = [];
+    // ---------- แผ่น 3: เวลาไหนทำงาน / เวลาไหนเข้าแอปไม่เกี่ยวกับงาน (รายชั่วโมง + จำนวนนาที) — ผู้ใช้ขอ 2026-12-14
+    // ใช้ people[].nonwork_minutes จาก API: [ 'YYYY-MM-DD HH:00', บริการ, นาที, 'HH:MM' แรก, 'HH:MM' สุดท้าย, bytes ]
+    // นาที = นาทีที่มีข้อมูลของบริการนั้นจริง (Agent v3.4+) ความละเอียดประมาณ ±1–2 นาที
+    const B2 = hourBuckets(r);
+    const keys = B2.keys;
+    const lab = (k) => (B2.daily ? thaiDate(k, false) : `${k.slice(11, 13)}:00`);
+    const bucketOf = (t) => (B2.daily ? String(t).slice(0, 10) : String(t).slice(0, 13));
+    const workCfg = D.cfg;
+    const isWorkKey = (k) => {
+      if (B2.daily) return true;
+      const h = Number(k.slice(11, 13)); const [y, mo, d] = k.slice(0, 10).split('-').map(Number);
+      const wd = (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() + 6) % 7;
+      const wh = (r.workHours || {});
+      return (wh.days || [0, 1, 2, 3, 4, 5]).includes(wd) && h >= parseInt(wh.start || '08', 10) && h < parseInt(wh.end || '17', 10);
+    };
+    const shortName = (n) => String(n).replace(/^Meta \(Facebook \/ Instagram \/ WhatsApp\)$/, 'Meta (FB/IG/WA)');
+    const minRows = [];
     [...D.named, ...D.unnamed].forEach((x) => {
-      const list = (x.p.nonwork_providers || []).filter((e) => n(e.bytes) >= NW_MIN_ROW).sort((a, b) => n(b.bytes) - n(a.bytes));
-      if (!list.length) return;
-      list.forEach((e, i) => {
-        const off = n(e.off_hours_bytes); const tot = n(e.bytes);
-        nwRows.push([S(x.w.name || x.w.title, 21), S(x.w.id || '', 11), S(stT(x), stS(x)),
-          S(e.name, 28), S(e.category || '', 11), S(spanText(e.first_seen, e.last_seen) || '—', 11),
-          S(mbv(tot), 12), S(mbv(tot - off), 12), S(mbv(off), 12)]);
+      const p = x.p; const nm = Array.isArray(p.nonwork_minutes) ? p.nonwork_minutes : null;
+      const used = new Map(); (p.hourly || []).forEach((h) => { if (n(h.bytes)) used.set(bucketOf(h.t), (used.get(bucketOf(h.t)) || 0) + n(h.bytes)); });
+      const perKey = new Map(); const perApp = new Map();
+      (nm || []).forEach(([t, name, mins, first, last]) => {
+        const k = bucketOf(t); const m = n(mins); if (!m) return;
+        perKey.set(k, (perKey.get(k) || 0) + m);
+        const a = perApp.get(name) || { mins: 0, spans: [] };
+        a.mins += m; a.spans.push(B2.daily ? `${thaiDate(String(t).slice(0, 10), false)} ${first}–${last}` : `${first}–${last}`);
+        perApp.set(name, a);
       });
+      const total = [...perKey.values()].reduce((s2, v) => s2 + v, 0);
+      const legacy = !nm || (!nm.length && n(p.nonwork_bytes) > 0);
+      if (!x.w.name && !total) return; // เครื่องไม่ระบุเจ้าของ แสดงเฉพาะที่มีการใช้แอปไม่เกี่ยวกับงาน
+      const cells = keys.map((k) => {
+        const m = perKey.get(k);
+        if (m) return S(`ไม่เกี่ยวกับงาน ${m} น.`, 14);
+        if (!used.get(k)) return S('', 11);
+        if (legacy) return S('ใช้งาน', 11);
+        return isWorkKey(k) ? S('ทำงาน', 15) : S('ใช้นอกเวลา', 11);
+      });
+      const apps = [...perApp.entries()].sort((a2, b2) => b2[1].mins - a2[1].mins);
+      const remark = legacy ? 'ช่วงนี้ยังไม่มีรายละเอียดนาที (ข้อมูลก่อนอัปเดต Agent v3.4)'
+        : apps.length ? apps.map(([name, a2]) => `${shortName(name)} ${a2.mins} นาที (${a2.spans.join(', ')})`).join(' · ') : 'ทำงานปกติ ไม่พบการใช้แอปไม่เกี่ยวกับงาน';
+      minRows.push({ total, row: [S(x.w.name || x.w.title, 21), S(stT(x), stS(x)), ...cells, S(total, 13), S(remark, 11)], lines: Math.max(1, Math.ceil(remark.length / 70)) });
     });
-    const s3 = [[S('ช่วงเวลาที่ใช้งานไม่เกี่ยวกับงาน — ใคร ใช้อะไร ช่วงไหน', 19)],
-      [S(`${windowText(r)} · ช่วงเวลา = ครั้งแรกถึงครั้งสุดท้ายที่พบในช่วงรายงาน (ระดับชั่วโมง โดยประมาณ) · นอกเวลางาน = นอก ${D.cfg.text} · หน่วย MB · ไม่แสดงรายการต่ำกว่า 0.5 MB · ปริมาณ TikTok/YouTube/Facebook มักต่ำกว่าจริง (ส่วนหนึ่งมาจาก cache ของผู้ให้บริการเน็ตในไทย)`, 8)],
-      ['ชื่อ / เครื่อง', 'รหัสพนักงาน', 'สถานะ', 'บริการ', 'ประเภท', 'ช่วงเวลาที่ใช้', 'ปริมาณ', 'ในเวลางาน', 'นอกเวลางาน'].map((h) => S(h, 17)),
-      ...(nwRows.length ? nwRows : [[S('ไม่พบการใช้งานที่ไม่เกี่ยวกับงานในช่วงนี้', 11)]])];
-    const last3 = s3.length;
-    const m3 = ['A1:I1', 'A2:I2'];
-    const cf3 = nwRows.length ? [`<conditionalFormatting sqref="G4:G${last3}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
+    minRows.sort((a2, b2) => b2.total - a2.total);
+    const s3 = [[S(`เวลาไหนทำงาน / เวลาไหนเข้าแอปไม่เกี่ยวกับงาน (${B2.daily ? 'รายวัน' : 'รายชั่วโมง'})`, 19)],
+      [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีที่ใช้ (ความละเอียดประมาณ ±1–2 นาที) · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${workCfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
+      [S('ชื่อ / เครื่อง', 17), S('สถานะ', 17), ...keys.map((k) => S(lab(k), 17)), S('รวม (นาที)', 17), S('หมายเหตุ: ใช้อะไร กี่นาที ช่วงไหน', 17)],
+      ...minRows.map((e) => e.row)];
+    const lastCol3 = col3(keys.length + 3); const last3 = s3.length;
+    function col3(i) { let c = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + ((i - 1) % 26)) + c; return c; }
+    const m3 = [`A1:${lastCol3}1`, `A2:${lastCol3}2`];
+    const h3 = { 1: 28, 2: 30, 3: 30 }; minRows.forEach((e, i) => { h3[i + 4] = Math.max(22, e.lines * 16 + 6); });
+    const totCol = col3(keys.length + 2);
+    const cf3 = minRows.length ? [`<conditionalFormatting sqref="${totCol}4:${totCol}${last3}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`] : [];
 
     // ---------- แผ่น 4: เครื่องไม่ระบุเจ้าของ
     const unk = D.unnamed.slice().sort((a, b) => n(b.p.bytes) - n(a.p.bytes));
@@ -98,7 +131,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const sheets = [
       { name: 'สรุป', noGrid: true, fit: 'page', portrait: true, cf: cf1, widths: [15, 15, 15, 15, 15, 15, 15, 15], rows: s1, merges: m1, heights: h1 },
       { name: 'รายบุคคล', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [6, 30, 13, 15, 14, 15, 12, 46, 13, 30, 16, 40], rows: s2, merges: ['A1:L1', 'A2:L2'], heights: { 1: 28, 3: 32 }, cf: cf2 },
-      { name: 'ไม่เกี่ยวกับงาน ช่วงไหน', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [30, 13, 15, 26, 18, 34, 11, 12, 12], rows: s3, merges: m3, heights: { 1: 28, 2: 30, 3: 30 }, cf: cf3 },
+      { name: B2.daily ? 'ทำงาน-ไม่เกี่ยวกับงาน รายวัน' : 'ทำงาน-ไม่เกี่ยวกับงาน รายชม.', noGrid: true, fit: true, freeze: 3, widths: [30, 14, ...keys.map(() => (B2.daily ? 20 : 19)), 11, 70], rows: s3, merges: m3, heights: h3, cf: cf3 },
     ];
     if (unk.length) sheets.push({ name: 'ไม่ระบุเจ้าของ', noGrid: true, fit: true, freeze: 3, filter: true, headerRow: 3, widths: [40, 15, 13, 15, 13, 50], rows: s4, merges: ['A1:F1', 'A2:F2'], heights: { 1: 28, 3: 30 } });
     save(XL.book(sheets), `internet-report-simple_${fileTag(r)}.xlsx`, doc);
