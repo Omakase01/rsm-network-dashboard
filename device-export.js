@@ -101,7 +101,9 @@
       const isTop = i < 3;
       const sub = [r.kind, r.id, r.ip].filter(Boolean).join(' · ') || (r.unknown ? 'ยังไม่ผูกชื่อ' : '');
       const nwPill = r.nw > 0 ? `<span style="flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#c2410c;white-space:nowrap">ไม่เกี่ยวกับงาน ${fmtBytes(r.nw)}</span>` : '';
-      const dots = r.tags.map((t) => `<span title="${esc(t.text)}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor(t.cls)};margin-left:3px"></span>`).join('');
+      // ป้ายสถานะเป็นตัวหนังสือสั้น ๆ แทนจุด (อ่านได้เลยว่าหมายถึงอะไร)
+      const short = (t) => /\bbad\b/.test(t.cls) ? t.text.replace('⚠️', '').trim() : /\boff\b/.test(t.cls) ? t.text.replace('นอกเวลา', 'นอกเวลา') : t.text;
+      const dots = r.tags.map((t) => `<span style="flex:none;font-size:10px;font-weight:600;padding:0 6px;border-radius:999px;white-space:nowrap;color:${dotColor(t.cls)};border:1px solid ${dotColor(t.cls)}55">${esc(short(t))}</span>`).join('');
       return `<div style="display:grid;grid-template-columns:28px 1fr 92px;align-items:center;gap:8px;padding:5px 12px;background:${i % 2 ? C.zebra : '#fff'};border-top:1px solid ${C.line}">
         <div style="font-size:12px;font-weight:700;color:${isTop ? C.top : C.faint};text-align:right">${i + 1}</div>
         <div style="min-width:0">
@@ -140,8 +142,7 @@
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start">${lists.join('')}</div>
       <div style="font-size:11px;color:${C.mute};margin-top:10px">
-        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) รวมเกิน 10 MB หรือแอปเดียวเกิน 5 MB · จุดหลังชื่อ:
-        <span style="color:#7c3aed">●</span> ใช้นอกเวลางาน <span style="color:#dc2626">●</span> ผิดปกติ / ถูกบล็อก
+        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) รวมเกิน 10 MB หรือแอปเดียวเกิน 5 MB · <span style="color:#7c3aed;font-weight:600">นอกเวลา X</span> = ใช้เน็ตนอกเวลางาน · <span style="color:#dc2626;font-weight:600">บล็อก N</span> = จำนวนครั้งที่ FortiGate บล็อกเว็บ (Web Filter) · <span style="color:#dc2626;font-weight:600">ผิดปกติ</span> = เชื่อมต่อถี่ผิดปกติ ควรตรวจเครื่อง
       </div></div>`;
   }
 
