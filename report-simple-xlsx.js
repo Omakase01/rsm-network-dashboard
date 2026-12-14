@@ -22,19 +22,32 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const whoByKey = new Map([...D.named, ...D.unnamed].map((x) => [keyOf(x.p), x]));
     const hasMinutes = r.people.some((p) => (p.nonwork_minutes || []).length);
     const MS = new Map(); const hourStat = new Map();
+    // นาทีรวมต่อชั่วโมง: ใช้รายการ '*' จาก Agent v3.4.1+ (นาทีที่ใช้แอปใดก็ได้ นับครั้งเดียว) ถ้าไม่มีใช้ผลรวมรายแอปแต่ไม่เกิน 60
+    const hourTotals = (list) => {
+      const m = new Map();
+      (list || []).forEach(([t, name, mins]) => {
+        const k = String(t).slice(0, 13); const e = m.get(k) || { star: null, sum: 0 };
+        if (name === '*') e.star = n(mins); else e.sum += n(mins);
+        m.set(k, e);
+      });
+      const out = new Map(); m.forEach((e, k) => out.set(k, e.star != null ? e.star : Math.min(60, e.sum))); return out;
+    };
     r.people.forEach((p) => {
-      const st = { total: 0, apps: new Map() };
+      const st = { total: 0, apps: new Map(), hours: hourTotals(p.nonwork_minutes) };
+      st.hours.forEach((v) => { st.total += v; });
       (p.nonwork_minutes || []).forEach(([t, name, mins, first, last]) => {
-        const m = n(mins); if (!m) return;
-        st.total += m;
+        const m = n(mins); if (!m || name === '*') return;
         const a = st.apps.get(name) || { mins: 0, spans: [] }; a.mins += m; a.spans.push(`${first}–${last}`); st.apps.set(name, a);
         if (exKeys.has(keyOf(p))) return;
         const hk = String(t).slice(0, 13);
         const h = hourStat.get(hk) || { people: new Set(), mins: 0, apps: new Map() };
-        h.people.add(keyOf(p)); h.mins += m; h.apps.set(name, (h.apps.get(name) || 0) + m); hourStat.set(hk, h);
+        h.people.add(keyOf(p)); h.apps.set(name, (h.apps.get(name) || 0) + m); hourStat.set(hk, h);
       });
+      if (!exKeys.has(keyOf(p))) st.hours.forEach((v, hk) => { const h = hourStat.get(hk); if (h) h.mins += v; });
       MS.set(keyOf(p), st);
     });
+    // ชื่อที่แยกเครื่องได้: เครื่องที่ไม่รู้เจ้าของ (มือถือ MAC สุ่ม) ต่อท้าย MAC และ IP
+    const labelOf = (x) => x.w.name || [x.w.title, x.p.mac ? `…${String(x.p.mac).slice(-8)}` : '', (x.p.ips || [])[0] || ''].filter(Boolean).join(' · ');
     const minsOf = (x) => (MS.get(keyOf(x.p)) || { total: 0 }).total;
     const appsText = (st, max = 3) => [...st.apps.entries()].sort((a, b) => b[1].mins - a[1].mins).slice(0, max)
       .map(([nm, a]) => `${shortApp(nm)} ${a.mins} นาที (${a.spans.slice(0, 3).join(', ')}${a.spans.length > 3 ? ' …' : ''})`).join(' · ');
@@ -78,7 +91,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
         const first = s1.length + 1;
         top.forEach((x, i) => {
           const txt = appsText(MS.get(keyOf(x.p)));
-          push([S(i + 1, 13), S(x.w.name || x.w.title, 28), E(28), S(minsOf(x), 13), S(txt, 11), E(11), E(11), E(11)], Math.max(24, lines(txt, 60) * 16 + 8), ['B#:C#', 'E#:H#']);
+          push([S(i + 1, 13), S(labelOf(x), 28), E(28), S(minsOf(x), 13), S(txt, 11), E(11), E(11), E(11)], Math.max(24, lines(txt, 60) * 16 + 8), ['B#:C#', 'E#:H#']);
         });
         cf1.push(`<conditionalFormatting sqref="D${first}:D${s1.length}"><cfRule type="dataBar" priority="2"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FFFF9F0A"/></dataBar></cfRule></conditionalFormatting>`);
       }
@@ -157,10 +170,10 @@ window.RSMSimpleXlsx = function (D, doc, R) {
       const days = new Map(); // date -> {used: Map(hh->bytes), mins: Map(hh->min), apps: Map(name->{mins, spans})}
       const dayOf = (date) => { let d = days.get(date); if (!d) { d = { used: new Map(), mins: new Map(), apps: new Map() }; days.set(date, d); } return d; };
       (p.hourly || []).forEach((h) => { if (n(h.bytes)) { const d = dayOf(String(h.t).slice(0, 10)); const hh = String(h.t).slice(11, 13); d.used.set(hh, (d.used.get(hh) || 0) + n(h.bytes)); } });
+      hourTotals(nm).forEach((v, hk) => { if (v) dayOf(hk.slice(0, 10)).mins.set(hk.slice(11, 13), v); });
       (nm || []).forEach(([t, name, mins, first, last]) => {
-        const m = n(mins); if (!m) return;
-        const d = dayOf(String(t).slice(0, 10)); const hh = String(t).slice(11, 13);
-        d.mins.set(hh, (d.mins.get(hh) || 0) + m);
+        const m = n(mins); if (!m || name === '*') return;
+        const d = dayOf(String(t).slice(0, 10));
         const a2 = d.apps.get(name) || { mins: 0, spans: [] }; a2.mins += m; a2.spans.push(`${first}–${last}`); d.apps.set(name, a2);
       });
       [...days.keys()].sort().forEach((date) => {
@@ -179,8 +192,8 @@ window.RSMSimpleXlsx = function (D, doc, R) {
         const nwList = (p.nonwork_providers || []).filter((e) => n(e.bytes) >= 0.5 * MB).slice(0, 3).map((e) => `${e.name} ${bytes(e.bytes)}`).join(', ');
         const remark = legacy ? `ยังไม่มีรายละเอียดนาทีของวันนี้ (Agent ยังไม่อัปเดตเป็น v3.4)${nwList ? ` · พบ: ${nwList}` : ''}`
           : apps.length ? apps.map(([name, a3]) => `${shortName(name)} ${a3.mins} นาที (${a3.spans.join(', ')})`).join(' · ') : 'ทำงานปกติ ไม่พบการใช้แอปไม่เกี่ยวกับงาน';
-        minRows.push({ total, nwb: n(p.nonwork_bytes), name: x.w.name || x.w.title, key: p.tracking_key || p.mac || (x.w.name || x.w.title), date,
-          row: [S(x.w.name || x.w.title, 21), S(stT(x), stS(x)), ...(multiDay ? [S(thaiDate(date, false), 11)] : []), ...cells, S(total, 13), S(remark, 11)],
+        minRows.push({ total, nwb: n(p.nonwork_bytes), name: labelOf(x), key: p.tracking_key || p.mac || (x.w.name || x.w.title), date,
+          row: [S(labelOf(x), 21), S(stT(x), stS(x)), ...(multiDay ? [S(thaiDate(date, false), 11)] : []), ...cells, S(total, 13), S(remark, 11)],
           lines: Math.max(1, Math.ceil(remark.length / 70)) });
       });
     });
@@ -190,7 +203,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const lead = multiDay ? 3 : 2;
     const s3 = [[S('เวลาไหนทำงาน / เวลาไหนเข้าแอปไม่เกี่ยวกับงาน (รายชั่วโมง)', 19)],
       ...(noMinuteDays.length ? [[S(`⚠ ${noMinuteDays.map((d) => thaiDate(d, false)).join(', ')}: ยังไม่มีข้อมูลนาที (ต้องรีสตาร์ท Agent เป็น v3.4) — ช่องจะแสดง "ใช้งาน" และหมายเหตุแสดงบริการที่พบแทน`, 20)]] : []),
-      [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีที่ใช้ในชั่วโมงนั้น (ความละเอียดประมาณ ±1–2 นาที) · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${D.cfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
+      [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีในชั่วโมงนั้นที่มีการใช้แอปไม่เกี่ยวกับงาน (นับนาทีที่ใช้หลายแอปพร้อมกันครั้งเดียว, ความละเอียดประมาณ ±1–2 นาที) · หมายเหตุแยกนาทีรายแอป · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${D.cfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
       [S('ชื่อ / เครื่อง', 17), S('สถานะ', 17), ...(multiDay ? [S('วันที่', 17)] : []), ...hours.map((hh) => S(`${hh}:00`, 17)), S('รวม (นาที)', 17), S('หมายเหตุ: ใช้อะไร กี่นาที ช่วงไหน', 17)],
       ...minRows.map((e) => e.row)];
     function col3(i) { let c = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + ((i - 1) % 26)) + c; return c; }
