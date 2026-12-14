@@ -30,7 +30,10 @@
   const isPrivateIp = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(String(ip || ''));
   const isRandomMac = (mac) => { const m = normMac(mac); return m ? (parseInt(m.slice(0, 2), 16) & 2) === 2 : false; };
   const isInternal = (d) => d.internal === true || (d.internal !== false && (Boolean(d.mac) || (d.ips || []).some(isPrivateIp)));
-  const OFF_MIN = 5 * MB; const NW_MIN = 10 * MB; // ใช้แอปไม่เกี่ยวกับงานเกิน 10 MB ถึงแสดง
+  const OFF_MIN = 5 * MB; const NW_MIN = 10 * MB; const NW_APP_MIN = 5 * MB;
+  // ถือว่าใช้แอปไม่เกี่ยวกับงาน: รวมทุกแอป ≥ 10 MB หรือ แอปใดแอปหนึ่ง ≥ 5 MB
+  const nwAppMax = (d) => Math.max(0, ...[...(d.nonwork_providers || []), ...(Array.isArray(d.providers) ? d.providers.filter((x) => x && x.nonwork) : [])].map((x) => n(x.bytes)));
+  const isNw = (d, total = NW_MIN) => n(d.nonwork_bytes) >= total || nwAppMax(d) >= NW_APP_MIN;
 
   // ---------------------------------------------------------------- owners
   const ownerOf = (mac) => S.owners[normMac(mac)] || null;
@@ -160,7 +163,7 @@
     if (hasV3()) {
       $('kOff').textContent = `${bytes(s.offHoursBytes)} / ${bytes(s.nonWorkBytes)}`;
       const offN = internal.filter((d) => n(d.off_hours_bytes) >= OFF_MIN).length;
-      const nwN = internal.filter((d) => n(d.nonwork_bytes) >= NW_MIN).length;
+      const nwN = internal.filter((d) => isNw(d)).length;
       $('kOffSub').textContent = `นอกเวลา ${fmtN.format(offN)} เครื่อง · ไม่เกี่ยวกับงาน ${fmtN.format(nwN)} เครื่อง`;
     } else {
       $('kOff').textContent = '—';
@@ -339,7 +342,7 @@
     ['online', 'ออนไลน์ตอนนี้', (d) => lastSeenInfo(d).online],
     ['unnamed', 'ยังไม่ระบุชื่อ', (d) => !who(d).name],
     ['off', 'ใช้นอกเวลางาน', (d) => n(d.off_hours_bytes) >= OFF_MIN, true],
-    ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (d) => n(d.nonwork_bytes) >= NW_MIN, true],
+    ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (d) => isNw(d), true],
   ];
   function renderChips(list) {
     $('chips').innerHTML = FILTERS.filter((f) => !f[3] || hasV3()).map(([key, label, fn]) => `<button type="button" class="chip ${S.filter === key ? 'on' : ''}" data-filter="${key}">${label}<span class="n">${fmtN.format(list.filter(fn).length)}</span></button>`).join('');
@@ -385,7 +388,7 @@
     if (an) tags.push(`<span class="tag bad" title="${esc(anomalyText(an))} — อาจเป็นโปรแกรมแปลกปลอม/มัลแวร์ หรือโปรแกรมที่เชื่อมต่อซ้ำไม่หยุด ควรตรวจเครื่อง">⚠️ ผิดปกติ</span>`);
     if (ls.online) tags.push('<span class="tag on">● ออนไลน์</span>');
     if (n(d.off_hours_bytes) >= OFF_MIN) tags.push(`<span class="tag off">นอกเวลา ${bytes(d.off_hours_bytes)}</span>`);
-    if (n(d.nonwork_bytes) >= NW_MIN) tags.push(`<span class="tag nw">ไม่เกี่ยวกับงาน ${bytes(d.nonwork_bytes)}</span>`);
+    if (isNw(d)) tags.push(`<span class="tag nw">ไม่เกี่ยวกับงาน ${bytes(d.nonwork_bytes)}</span>`);
     if (n(d.blocked_count)) tags.push(`<span class="tag bad">บล็อก ${fmtN.format(n(d.blocked_count))}</span>`);
     return tags.join('');
   }
@@ -599,7 +602,7 @@
   const R_FILTERS = [
     ['all', 'ทั้งหมด', () => true],
     ['off', 'ใช้นอกเวลางาน', (p) => n(p.off_hours_bytes) >= rOffMin()],
-    ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (p) => n(p.nonwork_bytes) >= rNwMin()],
+    ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (p) => isNw(p, rNwMin())],
     ['blocked', 'ถูกบล็อก', (p) => n(p.blocked_count) > 0],
   ];
   function renderReport() {
@@ -633,7 +636,7 @@
     if (!list.length) { $('reportRows').innerHTML = '<tr><td colspan="7" class="empty">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>'; return; }
     $('reportRows').innerHTML = list.map((p) => {
       const w = who(p);
-      const offHit = n(p.off_hours_bytes) >= rOffMin(); const nwHit = n(p.nonwork_bytes) >= rNwMin();
+      const offHit = n(p.off_hours_bytes) >= rOffMin(); const nwHit = isNw(p, rNwMin());
       const nw = (p.nonwork_providers || []).slice(0, 3).map((e) => `<span class="tag nw">${esc(e.name)} ${bytes(e.bytes)}</span>`).join('');
       return `<tr class="click" data-person="${esc(p.tracking_key)}"><td><div class="who"><b class="${w.unknown ? 'unk' : ''}">${esc(w.title)}</b><span class="small muted">${w.id ? `<span class="tag id">${esc(w.id)}</span>` : ''}${esc((p.ips || [])[0] || '')}</span></div></td><td class="num">${bytes(p.bytes)}</td><td class="num">${n(p.off_hours_bytes) ? (offHit ? `<b style="color:var(--off)">${bytes(p.off_hours_bytes)}</b>` : `<span class="faint">${bytes(p.off_hours_bytes)}</span>`) : '—'}</td><td class="small">${p.off_hours_first && offHit ? `${esc(thaiDate(p.off_hours_first, false))} ${hhmm(p.off_hours_first)}–${hhmm(p.off_hours_last)}` : '<span class="faint">—</span>'}</td><td class="num">${n(p.nonwork_bytes) ? (nwHit ? `<b style="color:var(--warn)">${bytes(p.nonwork_bytes)}</b>` : `<span class="faint">${bytes(p.nonwork_bytes)}</span>`) : '—'}</td><td>${nw || '<span class="faint">—</span>'}</td><td class="num">${n(p.blocked_count) ? `<span class="tag bad">${fmtN.format(n(p.blocked_count))}</span>` : '—'}</td></tr>`;
     }).join('');
@@ -644,7 +647,7 @@
     const w = who(p);
     $('dTitle').textContent = w.title;
     $('dSub').textContent = [(p.ips || []).join(', '), p.mac, w.name ? w.host : ''].filter(Boolean).join(' · ');
-    $('dTags').innerHTML = (w.id ? `<span class="tag id">${esc(w.id)}</span>` : '') + (n(p.off_hours_bytes) >= rOffMin() ? '<span class="tag off">ใช้นอกเวลางาน</span>' : '') + (n(p.nonwork_bytes) >= rNwMin() ? '<span class="tag nw">ใช้งานไม่เกี่ยวกับงาน</span>' : '');
+    $('dTags').innerHTML = (w.id ? `<span class="tag id">${esc(w.id)}</span>` : '') + (n(p.off_hours_bytes) >= rOffMin() ? '<span class="tag off">ใช้นอกเวลางาน</span>' : '') + (isNw(p, rNwMin()) ? '<span class="tag nw">ใช้งานไม่เกี่ยวกับงาน</span>' : '');
     const cfg = { days: (r.workHours || {}).days || [0, 1, 2, 3, 4, 5], start: parseInt((r.workHours || {}).start || '08', 10), end: parseInt((r.workHours || {}).end || '17', 10) };
     // ช่วงยาวเกิน 3 วัน: รวมเป็นรายวัน (แยกในเวลา/นอกเวลา ไม่ได้ จึงใช้สีปกติ)
     const daily = (p.hourly || []).length > 72;
@@ -767,7 +770,7 @@
       ['ปริมาณใช้งานรวม', Math.round(n(t.bytes) / MB / 1024 * 100) / 100, 'GB'],
       [`ใช้งานนอกเวลางาน (เกิน ${bytes(rOffMin())})`, r.people.filter(R_FILTERS[1][2]).length, 'เครื่อง'],
       ['ปริมาณใช้งานนอกเวลางาน', mb(t.off_hours_bytes), 'MB'],
-      [`ใช้บริการไม่เกี่ยวกับงาน (เกิน ${bytes(rNwMin())})`, r.people.filter(R_FILTERS[2][2]).length, 'เครื่อง'],
+      [`ใช้บริการไม่เกี่ยวกับงาน (รวมเกิน ${bytes(rNwMin())} หรือแอปเดียวเกิน ${bytes(NW_APP_MIN)})`, r.people.filter(R_FILTERS[2][2]).length, 'เครื่อง'],
       ['ปริมาณบริการไม่เกี่ยวกับงาน', mb(t.nonwork_bytes), 'MB'],
       ['ถูก Web Filter บล็อก', r.people.reduce((s, p) => s + n(p.blocked_count), 0), 'ครั้ง'],
       [],

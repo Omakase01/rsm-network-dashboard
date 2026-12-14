@@ -22,7 +22,11 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const whoByKey = new Map([...D.named, ...D.unnamed].map((x) => [keyOf(x.p), x]));
     const hasMinutes = r.people.some((p) => (p.nonwork_minutes || []).length);
     // นับว่าใช้แอปไม่เกี่ยวกับงาน เฉพาะคนที่ใช้รวมเกินเกณฑ์ (ค่าเริ่มต้น 10 MB) — ต่ำกว่านั้นไม่แสดงเป็นประเด็น
-    const nwMinsOf = (p) => (n(p.nonwork_bytes) >= nwMin(r) ? (p.nonwork_minutes || []) : []);
+    // เกณฑ์: แอปไม่เกี่ยวกับงานรวมทุกแอป ≥ 10 MB หรือ แอปใดแอปหนึ่ง ≥ 5 MB
+    const NW_APP_MIN = 5 * MB;
+    const nwHit = (p) => n(p.nonwork_bytes) >= nwMin(r) || Math.max(0, ...(p.nonwork_providers || []).map((e) => n(e.bytes))) >= NW_APP_MIN;
+    const nwRule = () => `รวมทุกแอปเกิน ${bytes(nwMin(r))} หรือแอปเดียวเกิน ${bytes(NW_APP_MIN)}`;
+    const nwMinsOf = (p) => (nwHit(p) ? (p.nonwork_minutes || []) : []);
     const MS = new Map(); const hourStat = new Map();
     // นาทีรวมต่อชั่วโมง: ใช้รายการ '*' จาก Agent v3.4.1+ (นาทีที่ใช้แอปใดก็ได้ นับครั้งเดียว) ถ้าไม่มีใช้ผลรวมรายแอปแต่ไม่เกิน 60
     const hourTotals = (list) => {
@@ -73,7 +77,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     gap();
     push([S('เครื่องที่ใช้งาน', 9), E(9), S('ปริมาณใช้งานรวม', 9), E(9), S('ใช้นอกเวลางาน', 9), E(9), S('ใช้งานไม่เกี่ยวกับงาน', 9), E(9)], 24, ['A#:B#', 'C#:D#', 'E#:F#', 'G#:H#']);
     push([S(`${fmtN.format(D.sel.people.length)} เครื่อง`, 10), E(10), S(bytes(D.total), 10), E(10), S(`${fmtN.format(D.offPeople.length)} เครื่อง`, D.offPeople.length ? 24 : 10), E(D.offPeople.length ? 24 : 10), S(`${fmtN.format(D.nwPeople.length)} เครื่อง`, D.nwPeople.length ? 24 : 10), E(D.nwPeople.length ? 24 : 10)], 40, ['A#:B#', 'C#:D#', 'E#:F#', 'G#:H#']);
-    push([S(`รู้ชื่อผู้ใช้ ${fmtN.format(D.named.length)} · ไม่ระบุ ${fmtN.format(D.unnamed.length)}`, 9), E(9), S(`ช่วง ${fmtN.format(n(r.hours))} ชั่วโมง`, 9), E(9), S(`เกิน ${bytes(offMin(r))}${exNote}`, 9), E(9), S(`เกิน ${bytes(nwMin(r))}${exNote}`, 9), E(9)], 22, ['A#:B#', 'C#:D#', 'E#:F#', 'G#:H#']);
+    push([S(`รู้ชื่อผู้ใช้ ${fmtN.format(D.named.length)} · ไม่ระบุ ${fmtN.format(D.unnamed.length)}`, 9), E(9), S(`ช่วง ${fmtN.format(n(r.hours))} ชั่วโมง`, 9), E(9), S(`เกิน ${bytes(offMin(r))}${exNote}`, 9), E(9), S(`รวม > ${bytes(nwMin(r))} หรือแอปเดียว > ${bytes(NW_APP_MIN)}${exNote}`, 9), E(9)], 22, ['A#:B#', 'C#:D#', 'E#:F#', 'G#:H#']);
     gap(); gap();
     push([S('สรุปสั้น ๆ', 19)], 26, ['A#:H#']);
     insights(D).forEach((txt, i) => push([S(['นอกเวลางาน', 'ไม่เกี่ยวกับงาน', 'Web Filter'][i] || '', 22), E(22), S(txt, 23), E(23), E(23), E(23), E(23), E(23)], Math.max(30, lines(txt, 78) * 18 + 12), ['A#:B#', 'C#:H#']));
@@ -132,7 +136,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
       if (x.ex) return `${(x.role && x.role.group) || 'ยกเว้น'} — ${(x.role && x.role.note) || 'ใช้งานมากตามหน้าที่'} (ไม่นับเป็นประเด็น)`;
       const parts = [];
       if (st.total) parts.push(`ใช้แอปไม่เกี่ยวกับงานรวม ${st.total} นาที: ${appsText(st, 2)}`);
-      else if (n(p.nonwork_bytes) >= nwMin(r)) parts.push(`พบการใช้ ${(p.nonwork_providers || []).slice(0, 2).map((e) => `${shortApp(e.name)} ${bytes(e.bytes)}`).join(', ')} (ไม่มีข้อมูลนาทีของช่วงนี้)`);
+      else if (nwHit(p)) parts.push(`พบการใช้ ${(p.nonwork_providers || []).slice(0, 2).map((e) => `${shortApp(e.name)} ${bytes(e.bytes)}`).join(', ')} (ไม่มีข้อมูลนาทีของช่วงนี้)`);
       if (x.off) parts.push(`ใช้นอกเวลางาน ${bytes(p.off_hours_bytes)} (${spanText(p.off_hours_first, p.off_hours_last)})`);
       if (!parts.length) return 'ใช้งานในเวลางานตามปกติ';
       const lvl = st.total >= 60 ? 'ควรพูดคุย' : st.total >= 20 || x.flag ? 'ควรติดตาม' : 'รับทราบ';
@@ -198,7 +202,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
         const nwList = (p.nonwork_providers || []).filter((e) => n(e.bytes) >= 0.5 * MB).slice(0, 3).map((e) => `${e.name} ${bytes(e.bytes)}`).join(', ');
         const remark = legacy ? `ยังไม่มีรายละเอียดนาทีของวันนี้ (Agent ยังไม่อัปเดตเป็น v3.4)${nwList ? ` · พบ: ${nwList}` : ''}`
           : apps.length ? apps.map(([name, a3]) => `${shortName(name)} ${a3.mins} นาที (${a3.spans.join(', ')})`).join(' · ')
-          : n(p.nonwork_bytes) >= 0.1 * MB ? `ทำงานปกติ · ใช้แอปไม่เกี่ยวกับงานเล็กน้อย ${bytes(p.nonwork_bytes)} (ไม่ถึงเกณฑ์ ${bytes(nwMin(r))} ไม่นับ)` : 'ทำงานปกติ ไม่พบการใช้แอปไม่เกี่ยวกับงาน';
+          : n(p.nonwork_bytes) >= 0.1 * MB ? `ทำงานปกติ · ใช้แอปไม่เกี่ยวกับงานเล็กน้อย ${bytes(p.nonwork_bytes)} (ไม่ถึงเกณฑ์ ${nwRule()} ไม่นับ)` : 'ทำงานปกติ ไม่พบการใช้แอปไม่เกี่ยวกับงาน';
         minRows.push({ total, nwb: n(p.nonwork_bytes), name: labelOf(x), key: p.tracking_key || p.mac || (x.w.name || x.w.title), date,
           row: [S(nameOf(x), 21), S(idOf(x), 11), S(devOf(x), 11), S(stT(x), stS(x)), ...(multiDay ? [S(thaiDate(date, false), 11)] : []), ...cells, S(total, 13), S(remark, 11)],
           lines: Math.max(1, Math.ceil(remark.length / 70)) });
@@ -210,7 +214,7 @@ window.RSMSimpleXlsx = function (D, doc, R) {
     const lead = multiDay ? 5 : 4;
     const s3 = [[S('เวลาไหนทำงาน / เวลาไหนเข้าแอปไม่เกี่ยวกับงาน (รายชั่วโมง)', 19)],
       ...(noMinuteDays.length ? [[S(`⚠ ${noMinuteDays.map((d) => thaiDate(d, false)).join(', ')}: ยังไม่มีข้อมูลนาที (ต้องรีสตาร์ท Agent เป็น v3.4) — ช่องจะแสดง "ใช้งาน" และหมายเหตุแสดงบริการที่พบแทน`, 20)]] : []),
-      [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีในชั่วโมงนั้นที่มีการใช้แอปไม่เกี่ยวกับงาน (ไม่เกิน 60, นาทีที่ใช้หลายแอปพร้อมกันนับครั้งเดียว, ความละเอียดประมาณ ±1–2 นาที) · "ทำงาน" = ใช้เน็ตแต่ไม่พบแอปไม่เกี่ยวกับงาน · "ไม่ได้ใช้เน็ต" = ไม่มีข้อมูลการใช้งานเลยในชั่วโมงนั้น (ปิดเครื่อง / ไม่ได้ต่อ WiFi / ออกนอกสถานที่) · หมายเหตุแยกนาทีรายแอป · นับเฉพาะคนที่ใช้แอปไม่เกี่ยวกับงานรวมเกิน ${bytes(nwMin(r))} · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${D.cfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
+      [S(`${windowText(r)} · ช่อง "ไม่เกี่ยวกับงาน X น." = จำนวนนาทีในชั่วโมงนั้นที่มีการใช้แอปไม่เกี่ยวกับงาน (ไม่เกิน 60, นาทีที่ใช้หลายแอปพร้อมกันนับครั้งเดียว, ความละเอียดประมาณ ±1–2 นาที) · "ทำงาน" = ใช้เน็ตแต่ไม่พบแอปไม่เกี่ยวกับงาน · "ไม่ได้ใช้เน็ต" = ไม่มีข้อมูลการใช้งานเลยในชั่วโมงนั้น (ปิดเครื่อง / ไม่ได้ต่อ WiFi / ออกนอกสถานที่) · หมายเหตุแยกนาทีรายแอป · นับเฉพาะคนที่ใช้แอปไม่เกี่ยวกับงาน${nwRule()} · เปิดสั้น ๆ / แอปที่ทำงานเบื้องหลังไม่นับ · เวลางาน ${D.cfg.text} · ปริมาณ TikTok/YouTube/Facebook อาจต่ำกว่าจริง`, 8)],
       [S('ชื่อ', 17), S('รหัสพนักงาน', 17), S('เครื่อง / IP', 17), S('สถานะ', 17), ...(multiDay ? [S('วันที่', 17)] : []), ...hours.map((hh) => S(`${hh}:00`, 17)), S('รวม (นาที)', 17), S('หมายเหตุ: ใช้อะไร กี่นาที ช่วงไหน', 17)],
       ...minRows.map((e) => e.row)];
     function col3(i) { let c = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + ((i - 1) % 26)) + c; return c; }

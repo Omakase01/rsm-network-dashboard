@@ -81,7 +81,7 @@
     const online = rows.filter((r) => r.online).length;
     const named = rows.filter((r) => !r.unknown).length;
     const top = rows[0];
-    const over = rows.filter((r) => r.nw > NW_LIMIT);
+    const over = rows.filter((r) => r.nw > 0);
     const cols = rows.length <= 16 ? 2 : rows.length <= 75 ? 3 : 4;
     const colW = 560;
     const width = cols * colW + (cols - 1) * 14 + 56;
@@ -97,7 +97,7 @@
       const w = Math.max(0.8, r.bytes / max * 100);
       const isTop = i < 3;
       const sub = [r.id, r.ip].filter(Boolean).join(' · ') || (r.unknown ? 'ยังไม่ผูกชื่อ' : '');
-      const nwPill = r.nw > NW_LIMIT ? `<span style="flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#c2410c;white-space:nowrap">ไม่เกี่ยวกับงาน ${fmtBytes(r.nw)}</span>` : '';
+      const nwPill = r.nw > 0 ? `<span style="flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#c2410c;white-space:nowrap">ไม่เกี่ยวกับงาน ${fmtBytes(r.nw)}</span>` : '';
       const dots = r.tags.map((t) => `<span title="${esc(t.text)}" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor(t.cls)};margin-left:3px"></span>`).join('');
       return `<div style="display:grid;grid-template-columns:28px 1fr 92px;align-items:center;gap:8px;padding:5px 12px;background:${i % 2 ? C.zebra : '#fff'};border-top:1px solid ${C.line}">
         <div style="font-size:12px;font-weight:700;color:${isTop ? C.top : C.faint};text-align:right">${i + 1}</div>
@@ -132,12 +132,12 @@
         ${kpi('จำนวนเครื่อง', `${rows.length} เครื่อง`, `ระบุชื่อแล้ว ${named} · ยังไม่ระบุ ${rows.length - named}`)}
         ${kpi('ใช้รวมทั้งหมด', fmtBytes(total), `เฉลี่ย ${fmtBytes(rows.length ? total / rows.length : 0)} ต่อเครื่อง`)}
         ${kpi('ใช้มากที่สุด', top ? esc(top.title) : '—', top ? `${fmtBytes(top.bytes)} · ${total ? (top.bytes / total * 100).toFixed(1) : 0}% ของทั้งหมด` : '')}
-        ${kpi(`ใช้แอปไม่เกี่ยวกับงานเกิน ${fmtBytes(NW_LIMIT)}`, `${over.length} เครื่อง`, over.length ? `รวม ${fmtBytes(over.reduce((s2, r) => s2 + r.nw, 0))} · มากสุด ${esc(over.slice().sort((a2, b2) => b2.nw - a2.nw)[0].title)}` : 'ไม่มีเครื่องที่เกินเกณฑ์')}
+        ${kpi('ใช้แอปไม่เกี่ยวกับงาน', `${over.length} เครื่อง`, over.length ? `รวม ${fmtBytes(over.reduce((s2, r) => s2 + r.nw, 0))} · มากสุด ${esc(over.slice().sort((a2, b2) => b2.nw - a2.nw)[0].title)}` : 'ไม่มีเครื่องที่เกินเกณฑ์')}
         ${kpi('ออนไลน์ตอนนี้', `${online} เครื่อง`, '')}
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start">${lists.join('')}</div>
       <div style="font-size:11px;color:${C.mute};margin-top:10px">
-        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) เกิน ${fmtBytes(NW_LIMIT)} · จุดหลังชื่อ:
+        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) รวมเกิน 10 MB หรือแอปเดียวเกิน 5 MB · จุดหลังชื่อ:
         <span style="color:#7c3aed">●</span> ใช้นอกเวลางาน <span style="color:#dc2626">●</span> ผิดปกติ / ถูกบล็อก
       </div></div>`;
   }
