@@ -41,7 +41,7 @@
     const host = (d.hostnames || []).find((h) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(h)) || '';
     let title = name || host;
     let unknown = !name;
-    if (!title) title = isRandomMac(d.mac) ? 'มือถือ / แท็บเล็ต (MAC สุ่ม)' : 'ไม่ทราบชื่อเครื่อง';
+    if (!title) title = isRandomMac(d.mac) ? 'ผู้ใช้งานไม่ระบุชื่อ (มือถือ)' : 'ไม่ทราบชื่อเครื่อง';
     return { name, id, host, title, unknown };
   }
   async function loadOwners() {

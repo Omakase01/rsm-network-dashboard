@@ -21,7 +21,7 @@ const HANDLERS: Record<string, any> = {
   live, usage, owners, reports, history, 'daily-report': dailyReport, 'ip-info': ipInfo, 'sync-supabase': syncSupabase,
 };
 const ALLOWED_ORIGINS = ['https://omakase01.github.io', 'http://localhost:8080'];
-const CONFIG_DOCS: Record<string, string> = { 'known-devices': 'config/known-devices.json', 'report-roles': 'config/report-roles.json' };
+const CONFIG_DOCS: Record<string, string> = { 'known-devices': 'config/known-devices.json', 'report-roles': 'config/report-roles.json', 'owner-aliases': 'config/owner-aliases.json' };
 const TOKEN_DAYS = 7;
 const env = (k: string) => Deno.env.get(k) || '';
 // The original handlers compare the bearer with process.env.FORTIGATE_INGEST_TOKEN. When only the SHA-256 is

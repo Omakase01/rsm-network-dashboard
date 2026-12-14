@@ -88,7 +88,26 @@ export default async function handler(req, res) {
         ingestTokenConfigured: Boolean(process.env.FORTIGATE_INGEST_TOKEN),
       });
     }
-    return send(res, 200, await loadOwners());
+    const doc = await loadOwners();
+    // เติมชื่อให้ MAC อื่นของเครื่องเดียวกัน (เช่น WiFi กับสาย LAN) ที่ Agent เรียนรู้จากชื่อเครื่อง — ไม่ทับข้อมูลจาก Sheet
+    try {
+      const file = await get('config/owner-aliases.json', { access: 'private' });
+      const al = file && file.stream ? JSON.parse(await new Response(file.stream).text()) : null;
+      const owners = { ...(doc.owners || {}) };
+      let added = 0;
+      for (const [mac, info] of Object.entries((al && al.aliases) || {})) {
+        const key = normMac(mac);
+        if (!key || owners[key] || !info) continue;
+        const owner_name = clean(info.owner_name, 120); const employee_id = clean(info.employee_id, 40);
+        if (!owner_name && !employee_id) continue;
+        owners[key] = { owner_name, employee_id, alias_of: normMac(info.alias_of) || '' };
+        added++;
+      }
+      return send(res, 200, { ...doc, owners, aliases: added });
+    } catch (error) {
+      console.error('owner aliases read failed', error && error.message);
+      return send(res, 200, doc);
+    }
   }
 
   if (req.method === 'POST') {

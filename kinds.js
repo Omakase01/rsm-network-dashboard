@@ -83,7 +83,7 @@
     const id = d.employee_id || o.employee_id || '';
     const host = (d.hostnames || []).find((h) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(h)) || '';
     const kn = knownOf(d);
-    return { name, id, host, title: name || (kn && kn.name) || host || (isRandomMac(d.mac) ? 'มือถือ / แท็บเล็ต (MAC สุ่ม)' : 'ไม่ทราบชื่อเครื่อง') };
+    return { name, id, host, title: name || (kn && kn.name) || host || (isRandomMac(d.mac) ? 'ผู้ใช้งานไม่ระบุชื่อ (มือถือ)' : 'ไม่ทราบชื่อเครื่อง') };
   }
   const origFetch = window.fetch.bind(window);
   // ลดการดึง /api/live: หน้าเว็บ (app.js) ถามทุก 10 วินาที แต่ข้อมูลก้อนละ ~1.5 MB
