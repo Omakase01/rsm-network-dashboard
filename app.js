@@ -102,6 +102,7 @@
       if (!snap || !Array.isArray(snap.devices)) throw new Error('รูปแบบข้อมูลไม่ถูกต้อง');
       S.snap = snap;
       S.devices = snap.devices;
+      try { window.dispatchEvent(new CustomEvent('rsm:snap', { detail: snap })); } catch (_) { /* ไฟล์เสริม (blocked.js) */ }
       const fresh = date === bkkDate() && Date.now() - new Date(snap.lastUpdated).getTime() < 3 * 60 * 1000;
       setStatus(fresh ? 'on' : '', fresh ? 'LIVE' : (date === bkkDate() ? 'ข้อมูลไม่อัปเดต' : 'ข้อมูลย้อนหลัง'), `อัปเดต ${clock(snap.lastUpdated)}`);
       $('liveNotice').classList.add('hidden');
@@ -343,6 +344,7 @@
     ['unnamed', 'ยังไม่ระบุชื่อ', (d) => !who(d).name],
     ['off', 'ใช้นอกเวลางาน', (d) => n(d.off_hours_bytes) >= OFF_MIN, true],
     ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (d) => isNw(d), true],
+    ['macblock', '🚫 บล็อก MAC แล้ว', (d) => Boolean(d.dhcp_blocked)],
   ];
   function renderChips(list) {
     $('chips').innerHTML = FILTERS.filter((f) => !f[3] || hasV3()).map(([key, label, fn]) => `<button type="button" class="chip ${S.filter === key ? 'on' : ''}" data-filter="${key}">${label}<span class="n">${fmtN.format(list.filter(fn).length)}</span></button>`).join('');
@@ -385,11 +387,12 @@
   function statusTags(d, ls) {
     const tags = [];
     const an = anomaly(d);
+    if (d.dhcp_blocked) { const b = d.dhcp_blocked; tags.push(`<span class="tag bad" title="FortiGate บล็อก MAC นี้ที่ DHCP ตั้งแต่ ${esc(hhmm(b.since))}${b.traffic_after ? ' — แต่ยังใช้เน็ตได้เพราะ IP เดิมยังไม่หมดอายุ' : ''}">🚫 บล็อก MAC แล้ว${b.traffic_after ? ' · ยังใช้เน็ตได้' : ''}</span>`); }
     if (an) tags.push(`<span class="tag bad" title="${esc(anomalyText(an))} — อาจเป็นโปรแกรมแปลกปลอม/มัลแวร์ หรือโปรแกรมที่เชื่อมต่อซ้ำไม่หยุด ควรตรวจเครื่อง">⚠️ ผิดปกติ</span>`);
     if (ls.online) tags.push('<span class="tag on">● ออนไลน์</span>');
     if (n(d.off_hours_bytes) >= OFF_MIN) tags.push(`<span class="tag off">นอกเวลา ${bytes(d.off_hours_bytes)}</span>`);
     if (isNw(d)) tags.push(`<span class="tag nw">ไม่เกี่ยวกับงาน ${bytes(d.nonwork_bytes)}</span>`);
-    if (n(d.blocked_count)) tags.push(`<span class="tag bad">บล็อก ${fmtN.format(n(d.blocked_count))}</span>`);
+    if (n(d.blocked_count)) tags.push(`<span class="tag bad" title="จำนวนครั้งที่ Web Filter ของ FortiGate บล็อกเว็บ (ส่วนใหญ่เป็นโฆษณา/ตัวติดตาม)">เว็บถูกบล็อก ${fmtN.format(n(d.blocked_count))}</span>`);
     return tags.join('');
   }
   function renderDevices(internal) {

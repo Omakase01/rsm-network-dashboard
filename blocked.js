@@ -1,0 +1,72 @@
+/* blocked.js — การ์ด "เครื่องที่บล็อก MAC แล้ว" (Project Infar)
+   ข้อมูลจาก Agent v3.6+: snap.blockedMacs (FortiGate บล็อกที่ DHCP: reserved-address action=block)
+   - แสดงทุกเครื่องที่บล็อก รวมเครื่องที่ไม่มีการใช้งานวันนี้
+   - เตือนเครื่องที่โดนบล็อกแล้วแต่ยังใช้เน็ตได้ (IP เดิมยังไม่หมดอายุ) */
+(() => {
+  'use strict';
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtN = new Intl.NumberFormat('th-TH');
+  const bytes = (v) => {
+    let x = Math.max(0, Number(v) || 0); if (x < 1024) return `${x} B`;
+    const u = ['KB', 'MB', 'GB', 'TB']; let i = -1;
+    do { x /= 1024; i++; } while (x >= 1024 && i < u.length - 1);
+    return `${x.toLocaleString('en-US', { maximumFractionDigits: x < 10 ? 2 : 1 })} ${u[i]}`;
+  };
+  const hhmm = (s) => String(s || '').slice(11, 16) || '—';
+  const dayOf = (s) => String(s || '').slice(0, 10);
+  const thaiShort = (iso) => {
+    const d = new Date(`${dayOf(iso)}T00:00:00+07:00`);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
+  };
+  const isRandomMac = (m) => /^.[26ae]/i.test(String(m || ''));
+
+  function mount() {
+    let card = document.getElementById('blockedCard');
+    if (card) return card;
+    const anchor = document.getElementById('devCount');
+    const devCard = anchor && anchor.closest('.card');
+    if (!devCard) return null;
+    card = document.createElement('div');
+    card.id = 'blockedCard';
+    card.className = 'card s4 hidden';
+    card.innerHTML = `
+      <div class="card-head"><h2>🚫 เครื่องที่บล็อก MAC แล้ว</h2><span id="blockedCount" class="small muted"></span></div>
+      <div id="blockedWarn" class="small" style="margin:4px 0 10px"></div>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>เครื่อง / ผู้ใช้</th><th>MAC</th><th>บล็อกตั้งแต่</th><th class="num">พยายามต่อวันนี้</th><th>สถานะวันนี้</th></tr></thead>
+        <tbody id="blockedRows"></tbody>
+      </table></div>
+      <div class="small muted" style="margin-top:8px">บล็อกด้วย DHCP บน FortiGate — เครื่องที่ได้ IP ไปก่อนบล็อกจะยังใช้เน็ตได้จนกว่า IP หมดอายุ ถ้าต้องการตัดทันทีให้ล้าง IP ของเครื่องนั้นในหน้า DHCP Monitor ของ FortiGate (หรือรีสตาร์ต Wi-Fi ของเครื่อง)</div>`;
+    devCard.insertAdjacentElement('afterend', card);
+    return card;
+  }
+
+  function render(snap) {
+    const card = mount();
+    if (!card) return;
+    const rows = Array.isArray(snap && snap.blockedMacs) ? snap.blockedMacs : null;
+    if (!rows || !rows.length) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const leaking = rows.filter((r) => r.traffic_after);
+    document.getElementById('blockedCount').textContent = `${fmtN.format(rows.length)} เครื่อง`;
+    document.getElementById('blockedWarn').innerHTML = leaking.length
+      ? `<span class="tag bad">⚠️ ${fmtN.format(leaking.length)} เครื่องโดนบล็อกแล้วแต่ยังใช้เน็ตได้</span> <span class="muted">(IP เดิมยังไม่หมดอายุ)</span>`
+      : '<span class="tag on">ตัดได้ครบทุกเครื่อง</span>';
+    const order = (r) => (r.traffic_after ? 0 : r.attempts ? 1 : 2);
+    const list = [...rows].sort((a, b) => order(a) - order(b) || String(b.since).localeCompare(String(a.since)));
+    document.getElementById('blockedRows').innerHTML = list.map((r) => {
+      const name = r.owner_name || (r.hostnames && r.hostnames.find((h) => !/^[0-9a-f]{8}-/i.test(h))) || (isRandomMac(r.mac) ? 'ผู้ใช้งานไม่ระบุชื่อ (มือถือ)' : 'ไม่ทราบชื่อเครื่อง');
+      const sub = [r.employee_id, (r.ips || [])[0]].filter(Boolean).join(' · ');
+      const sinceTxt = dayOf(r.since) === dayOf(snap.lastUpdated || snap.date) || dayOf(r.since) === String(snap.date) ? hhmm(r.since) : `${thaiShort(r.since)} ${hhmm(r.since)}`;
+      const status = r.traffic_after
+        ? `<span class="tag bad">ยังใช้เน็ตได้</span> <span class="small">${bytes(r.bytes)} · ล่าสุด ${hhmm(r.last_seen)}</span>`
+        : r.attempts ? `<span class="tag on">ตัดแล้ว</span> <span class="small muted">พยายามต่อล่าสุด ${hhmm(r.last)}</span>`
+          : '<span class="small muted">ไม่พบการเชื่อมต่อวันนี้</span>';
+      return `<tr><td><div class="who"><b class="${r.owner_name ? '' : 'unk'}">${esc(name)}</b><span class="small muted">${esc(sub)}</span></div></td>
+        <td class="mono small">${esc(r.mac)}</td><td class="small">${esc(sinceTxt)}${r.source === 'dhcp-log' ? '<div class="faint small">(เห็นครั้งแรกใน log)</div>' : ''}</td>
+        <td class="num">${r.attempts ? fmtN.format(r.attempts) : '—'}</td><td>${status}</td></tr>`;
+    }).join('');
+  }
+
+  window.addEventListener('rsm:snap', (e) => { try { render(e.detail); } catch (err) { console.warn('blocked.js', err); } });
+})();
