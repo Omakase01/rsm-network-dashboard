@@ -179,7 +179,7 @@
       const used = r.traffic_after && r.bytes ? ` · หลังบล็อกใช้ไป ${bytes(r.bytes)}` : '';
       const status = `<span class="tag ${st.cls}">${st.active ? '' : '✓ '}${st.label}</span>${st.note || used ? ` <span class="small muted">${esc(st.note)}${st.active ? ` · ${bytes(r.bytes)}` : used}</span>` : ''}`;
       return `<tr><td><div class="who"><b class="${r.owner_name ? '' : 'unk'}">${esc(name)}</b><span class="small muted">${esc(sub)}</span></div></td>
-        <td class="mono small">${esc(r.mac)}</td><td class="small">${esc(sinceTxt)}${r.source === 'dhcp-log' ? '<div class="faint small">(เห็นครั้งแรกใน log)</div>' : ''}</td>
+        <td class="mono small">${esc(r.mac)}<button type="button" class="copy-mac" data-copy-mac="${esc(r.mac)}" title="คัดลอก MAC ${esc(r.mac)}" aria-label="คัดลอก MAC"></button></td><td class="small">${esc(sinceTxt)}${r.source === 'dhcp-log' ? '<div class="faint small">(เห็นครั้งแรกใน log)</div>' : ''}</td>
         <td class="num">${r.attempts ? fmtN.format(r.attempts) : '—'}</td><td>${status}</td></tr>`;
     }).join('');
   }
