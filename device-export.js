@@ -58,7 +58,17 @@
       const who = td[0];
       // ป้ายชนิดเครื่อง (kinds.js) ไม่ใช่สถานะ — แยกออกมาแสดงเป็นข้อความ
       const kind = txt(td[3].querySelector('.tag.kd'));
-      const tags = [...td[3].querySelectorAll('.tag')].filter((t) => !t.classList.contains('kd')).map((t) => ({ cls: t.className, text: txt(t) }));
+      // ป้ายบนหน้าเว็บยาว → ย่อให้สั้นในภาพ (ภาพเดิม: "บล็อก N" = Web Filter)
+      //  - "เว็บถูกบล็อก N" → "บล็อก N"
+      //  - "🚫 บล็อก MAC แล้ว" + ป้ายสถานะ (.blk) → "บล็อก MAC" หรือ "บล็อก MAC · ยังใช้เน็ต"
+      const raw = [...td[3].querySelectorAll('.tag')].filter((t) => !t.classList.contains('kd'));
+      const blkActive = raw.some((t) => t.classList.contains('blk') && t.classList.contains('bad'));
+      const tags = raw.filter((t) => !t.classList.contains('blk')).map((t) => {
+        let text = txt(t);
+        if (/บล็อก MAC/.test(text)) text = blkActive ? 'บล็อก MAC · ยังใช้เน็ต' : 'บล็อก MAC';
+        else text = text.replace(/^เว็บถูกบล็อก/, 'บล็อก');
+        return { cls: t.className + (/บล็อก MAC/.test(text) ? ' mac' : ''), text };
+      });
       const usageText = txt(td[2].querySelector('b'));
       return {
         title: txt(who.querySelector('b')),
@@ -142,7 +152,7 @@
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start">${lists.join('')}</div>
       <div style="font-size:11px;color:${C.mute};margin-top:10px">
-        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) รวมเกิน 10 MB หรือแอปเดียวเกิน 5 MB · <span style="color:#7c3aed;font-weight:600">นอกเวลา X</span> = ใช้เน็ตนอกเวลางาน · <span style="color:#dc2626;font-weight:600">บล็อก N</span> = จำนวนครั้งที่ FortiGate บล็อกเว็บ (Web Filter) · <span style="color:#dc2626;font-weight:600">ผิดปกติ</span> = เชื่อมต่อถี่ผิดปกติ ควรตรวจเครื่อง
+        เรียงจากใช้มากไปน้อย (อ่านจากบนลงล่าง ซ้ายไปขวา) · แถบสีส้ม = 3 อันดับแรก · <span style="color:#c2410c;font-weight:700">ไม่เกี่ยวกับงาน X MB</span> = ใช้แอปไม่เกี่ยวกับงาน (Facebook, TikTok ฯลฯ) รวมเกิน 10 MB หรือแอปเดียวเกิน 5 MB · <span style="color:#7c3aed;font-weight:600">นอกเวลา X</span> = ใช้เน็ตนอกเวลางาน · <span style="color:#dc2626;font-weight:600">บล็อก N</span> = จำนวนครั้งที่ FortiGate บล็อกเว็บ (Web Filter) · <span style="color:#dc2626;font-weight:600">บล็อก MAC</span> = เครื่องที่บล็อก MAC ใน FortiGate แล้ว (ต่อท้าย "ยังใช้เน็ต" ถ้า IP เดิมยังไม่หมดอายุ) · <span style="color:#dc2626;font-weight:600">ผิดปกติ</span> = เชื่อมต่อถี่ผิดปกติ ควรตรวจเครื่อง
       </div></div>`;
   }
 
