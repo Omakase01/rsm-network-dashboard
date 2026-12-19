@@ -387,7 +387,7 @@
   function statusTags(d, ls) {
     const tags = [];
     const an = anomaly(d);
-    if (d.dhcp_blocked) { const b = d.dhcp_blocked; tags.push(`<span class="tag bad" title="FortiGate บล็อก MAC นี้ที่ DHCP ตั้งแต่ ${esc(hhmm(b.since))}${b.traffic_after ? ' — แต่ยังใช้เน็ตได้เพราะ IP เดิมยังไม่หมดอายุ' : ''}">🚫 บล็อก MAC แล้ว${b.traffic_after ? ' · ยังใช้เน็ตได้' : ''}</span>`); }
+    if (d.dhcp_blocked) { const b = d.dhcp_blocked; const st = window.rsmBlockState ? window.rsmBlockState(b, d.last_seen, S.snap && S.snap.lastUpdated) : { active: Boolean(b.traffic_after), label: b.traffic_after ? 'ยังใช้เน็ตอยู่' : 'ไม่มีการใช้อินเทอร์เน็ตแล้ว', note: '' }; tags.push(`<span class="tag bad" title="FortiGate บล็อก MAC นี้ที่ DHCP ตั้งแต่ ${esc(hhmm(b.since))}${st.active ? ' — แต่ยังใช้เน็ตอยู่เพราะ IP เดิมยังไม่หมดอายุ (ล้าง IP ใน DHCP Monitor เพื่อตัดทันที)' : ''}">🚫 บล็อก MAC แล้ว</span>`, `<span class="tag ${st.active ? 'bad' : 'on'}" title="${esc(st.note)}">${st.active ? '⚠️ ' : '✓ '}${st.label}</span>`); }
     if (an) tags.push(`<span class="tag bad" title="${esc(anomalyText(an))} — อาจเป็นโปรแกรมแปลกปลอม/มัลแวร์ หรือโปรแกรมที่เชื่อมต่อซ้ำไม่หยุด ควรตรวจเครื่อง">⚠️ ผิดปกติ</span>`);
     if (ls.online) tags.push('<span class="tag on">● ออนไลน์</span>');
     if (n(d.off_hours_bytes) >= OFF_MIN) tags.push(`<span class="tag off">นอกเวลา ${bytes(d.off_hours_bytes)}</span>`);
