@@ -127,8 +127,9 @@
     return { days: w.days || [0, 1, 2, 3, 4, 5], start: parseInt(w.start || '08', 10), end: parseInt(w.end || '17', 10), names: w.dayNames || ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] };
   };
   const isWorkHour = (dateIso, hour, cfg = workCfg()) => {
-    const d = new Date(`${String(dateIso).slice(0, 10)}T00:00:00+07:00`);
-    const wd = (d.getUTCDay() + 6) % 7;
+    // วันในสัปดาห์ของ "วันที่" ตรง ๆ (จ=0 … อา=6) — เดิมแปลงเป็นเวลาไทยแล้วอ่านแบบ UTC ทำให้เลื่อนไป 1 วัน
+    const [y, m, dd] = String(dateIso).slice(0, 10).split('-').map(Number);
+    const wd = (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7;
     return cfg.days.includes(wd) && hour >= cfg.start && hour < cfg.end;
   };
   function lastSeenInfo(d) {
