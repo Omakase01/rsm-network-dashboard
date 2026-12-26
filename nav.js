@@ -14,7 +14,7 @@
   };
   // [id, ชื่อในเมนู, คำอธิบายใต้หัวข้อ, ตัวเลือกการ์ดที่แสดง]
   const PAGES = [
-    ['overview', 'ภาพรวมวันนี้', 'ยอดรวม จำนวนเครื่อง และการใช้งานรายชั่วโมง', ['.card.hero', '.kpi', '.card:has(#hourChart)', '.card:has(#topServices)']],
+    ['overview', 'ภาพรวมวันนี้', 'ยอดรวม จำนวนเครื่อง และการใช้งานรายชั่วโมง', ['.card.hero', '.kpi', '#todoCard', '.card:has(#hourChart)', '.card:has(#topServices)']],
     ['devices', 'พนักงานและอุปกรณ์', 'ทุกเครื่องที่ใช้เน็ตวันนี้ ค้นหา กรอง และคัดลอก MAC ได้', ['.card:has(#devCount)']],
     ['nonwork', 'แอปไม่เกี่ยวกับงาน', 'ใครเปิด Facebook, TikTok, Shopee ฯลฯ และบริการที่ใช้มากที่สุด', ['.card:has(#svcList)', '.card:has(#topServices)']],
     ['kinds', 'ประเภทอุปกรณ์', 'มือถือ คอมพิวเตอร์ เครื่องพิมพ์ และอุปกรณ์อื่น', ['.card:has(#kindGrid)']],
@@ -160,6 +160,7 @@
     set('nonwork', nwChip && nwChip.textContent.trim() !== '0' ? nwChip.textContent.trim() : '');
   }
 
+  window.rsmNav = { go: (id) => go(id) };
   function start() {
     build();
     page = byId[location.hash.slice(1)] ? location.hash.slice(1) : 'overview';

@@ -345,6 +345,7 @@
     ['off', 'ใช้นอกเวลางาน', (d) => n(d.off_hours_bytes) >= OFF_MIN, true],
     ['nonwork', 'ใช้งานไม่เกี่ยวกับงาน', (d) => isNw(d), true],
     ['macblock', '🚫 บล็อก MAC แล้ว', (d) => Boolean(d.dhcp_blocked)],
+    ['newdev', 'เครื่องใหม่วันนี้', (d) => Boolean(d.first_seen_day && S.snap && d.first_seen_day === String(S.snap.date))],
   ];
   function renderChips(list) {
     $('chips').innerHTML = FILTERS.filter((f) => !f[3] || hasV3()).map(([key, label, fn]) => `<button type="button" class="chip ${S.filter === key ? 'on' : ''}" data-filter="${key}">${label}<span class="n">${fmtN.format(list.filter(fn).length)}</span></button>`).join('');
@@ -388,6 +389,7 @@
     const tags = [];
     const an = anomaly(d);
     if (d.dhcp_blocked) { const b = d.dhcp_blocked; const st = window.rsmBlockState ? window.rsmBlockState(b, d.last_seen, S.snap && S.snap.lastUpdated) : { active: Boolean(b.traffic_after), label: b.traffic_after ? 'ยังใช้เน็ตอยู่' : 'ไม่มีการใช้อินเทอร์เน็ตแล้ว', note: '' }; tags.push(`<span class="tag bad" title="FortiGate บล็อก MAC นี้ที่ DHCP ตั้งแต่ ${esc(hhmm(b.since))}${st.active ? ' — แต่ยังใช้เน็ตอยู่เพราะ IP เดิมยังไม่หมดอายุ (ล้าง IP ใน DHCP Monitor เพื่อตัดทันที)' : ''}">🚫 บล็อก MAC แล้ว</span>`, `<span class="tag blk ${st.active ? 'bad' : 'on'}" title="${esc(st.note)}">${st.active ? '⚠️ ' : '✓ '}${st.label}</span>`); }
+    if (d.first_seen_day && S.snap && d.first_seen_day === String(S.snap.date)) tags.unshift('<span class="tag new" title="MAC นี้ไม่เคยเห็นในเครือข่ายมาก่อน (ประวัติย้อนหลังสูงสุด 90 วัน)">ใหม่วันนี้</span>');
     if (an) tags.push(`<span class="tag bad" title="${esc(anomalyText(an))} — อาจเป็นโปรแกรมแปลกปลอม/มัลแวร์ หรือโปรแกรมที่เชื่อมต่อซ้ำไม่หยุด ควรตรวจเครื่อง">⚠️ ผิดปกติ</span>`);
     if (ls.online) tags.push('<span class="tag on">● ออนไลน์</span>');
     if (n(d.off_hours_bytes) >= OFF_MIN) tags.push(`<span class="tag off">นอกเวลา ${bytes(d.off_hours_bytes)}</span>`);
@@ -863,6 +865,8 @@
   $('dateInput').value = bkkDate();
   $('dateInput').max = bkkDate();
   try { if (localStorage.getItem('rsm-view') === 'report') showView('report'); } catch (e) { /* ไม่มี storage */ }
+  // ให้ไฟล์เสริม (todo.js ฯลฯ) ใช้เกณฑ์เดียวกับหน้านี้
+  window.rsmApp = { isNw, anomaly, anomalyText, who, lastSeenInfo, bytes, isInternal: (d) => isInternal(d) };
   loadOwners().finally(poll);
   setInterval(poll, 60000);
   setInterval(loadOwners, 60000);
