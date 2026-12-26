@@ -1,0 +1,117 @@
+/* RSM Network — ธีม "Soft Bento" (ไทล์สีพาสเทล, สว่าง)
+   โหลดหลัง app.css + kinds.css เพื่อทับสี/ฟอนต์ โดยไม่แก้ app.js
+   ปิดธีมนี้ได้โดยเอา <link theme-soft.css> ออกจาก index.html */
+:root{
+  --bg:#EDEEF2;--surface:#FFFFFF;--surface2:#F1F2F6;--surface3:#E4E6EE;--border:#E4E6EE;--line:rgba(30,27,46,.08);
+  --text:#1E1B2E;--muted:#55525F;--faint:#6B6878;
+  --accent:#1E1B2E;--link:#4338CA;--accent-soft:#E9E4FF;
+  --good:#1F7A45;--good-soft:#DDF4E6;--warn:#B45309;--warn-soft:#FFE4D6;
+  --off:#7C3AED;--off-soft:#EDE4FF;--bad:#B42318;--bad-soft:#FFE1E1;
+  --bar:#3B5BDB;--bar-off:#A78BFA;--bar-zero:#E4E6EE;
+  --on-accent:#FFFFFF;--radius:28px;--sheen:none;
+  --tile-blue:#DCE8FF;--tile-mint:#DDF4E6;--tile-peach:#FFE4D6;--tile-lav:#E9E4FF;--tile-butter:#FFF1BF;--tile-ink:#1E1B2E;
+  --font:"Prompt","Noto Sans Thai","Segoe UI",Tahoma,sans-serif;
+  color-scheme:light
+}
+body{font-weight:400}
+.hero-title h1{font-weight:700;letter-spacing:-.02em}
+.hero-title h1 span{color:var(--muted);font-weight:400}
+.eyebrow{color:var(--link)}
+
+/* การ์ด: พื้นทึบ มุมโค้งใหญ่ ไม่มีขอบเงา */
+.card,.stat{background:var(--surface);border:0;box-shadow:0 1px 2px rgba(30,27,46,.04)}
+.card.hero{background:var(--tile-blue)}
+.card.hero .label,.card.hero .hero-sub{color:#2A3F6E}
+.card.hero .hero-foot{border-top-color:rgba(42,63,110,.18)}
+.kpi:has(#kDevices),.kpi:has(#rPeople){background:var(--tile-mint)}
+.kpi:has(#kDevices) .label,.kpi:has(#kDevices) .sub,.kpi:has(#rPeople) .label,.kpi:has(#rPeople) .sub{color:#1F5136}
+.kpi:has(#kOwners),.kpi:has(#rBlocked){background:var(--tile-lav)}
+.kpi:has(#kOwners) .label,.kpi:has(#kOwners) .sub,.kpi:has(#rBlocked) .label,.kpi:has(#rBlocked) .sub{color:#3B2F7A}
+.kpi.off{background:var(--tile-peach)}
+.kpi.off .label,.kpi.off .sub{color:#7A3412}
+.kpi.off .value{color:#1E1B2E}
+.kpi.warn{background:var(--tile-butter)}
+.kpi.warn .label,.kpi.warn .sub{color:#6B4E00}
+.kpi.warn .value{color:#1E1B2E}
+.kpi.blue{background:var(--tile-butter)}
+.kpi.blue .label,.kpi.blue .sub{color:#6B4E00}
+.kpi.blue .value{color:#1E1B2E}
+.progress{background:rgba(255,255,255,.7)}
+.progress>i{background:#5B47D6}
+.label{color:var(--faint);font-weight:500}
+.kpi .value,.hero-value{font-weight:700;letter-spacing:-.03em}
+
+/* วงกลมสัดส่วนคนที่ใช้แอปไม่เกี่ยวกับงาน (theme-soft.js) */
+.nw-donut{display:flex;align-items:center;gap:14px;margin-top:4px}
+.nw-donut .ring{width:72px;height:72px;border-radius:50%;flex:none;display:grid;place-items:center}
+.nw-donut .ring b{width:52px;height:52px;border-radius:50%;background:var(--tile-peach);display:grid;place-items:center;font-size:20px;font-weight:700;color:#1E1B2E}
+.nw-donut span{font-size:13px;line-height:1.5;color:#7A3412}
+
+/* ปุ่ม แท็บ ตัวกรอง */
+.tabs{background:#FFFFFF}
+.tab{color:var(--muted)}
+.tab.on{background:var(--tile-ink);color:#fff}
+.btn{background:#FFFFFF;color:var(--text);box-shadow:0 0 0 1px var(--surface3) inset}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--tile-ink);color:#fff;box-shadow:none}
+.live-pill{background:#FFFFFF}
+.chip{background:var(--surface2);color:var(--text)}
+.chip:hover{background:var(--surface3);color:var(--text)}
+.chip .n{color:var(--faint)}
+.chip.on{background:var(--tile-ink);color:#fff}
+.chip.on .n{color:#C9C6D6}
+input[type=date],input[type=search],select{background:#FFFFFF;border-color:var(--surface3)}
+.logo{background:var(--tile-ink)}
+
+/* ตาราง */
+th{background:var(--surface);color:var(--faint);font-weight:500}
+tbody tr.click:hover td{background:#F6F6FA}
+.rank-name{color:var(--text)}
+.dev-chip{background:var(--surface2);color:var(--muted)}
+.dev-chip:hover{background:var(--surface3);color:var(--text)}
+.dev-chip b{color:#C2410C}
+
+/* ป้าย */
+.tag{font-weight:500}
+.tag.id{background:var(--accent-soft);color:#3B2F7A}
+.tag.on{background:var(--good-soft);color:#1F5136}
+.tag.off{background:var(--off-soft);color:#5B21B6}
+.tag.nw{background:var(--warn-soft);color:#7A3412}
+.tag.bad{background:var(--bad-soft);color:#9F1D1D}
+.tag.plain{background:var(--surface2);color:var(--muted)}
+
+/* ประเภทอุปกรณ์ */
+.kcard{background:var(--surface2);color:var(--text)}
+.kcard:hover{background:var(--surface3)}
+.kcard.on{border-color:var(--link);background:var(--accent-soft)}
+.kcard span{color:var(--text)}
+.kcard.k-mobile svg{color:#1F7A45}.kcard.k-windows svg{color:#3B5BDB}.kcard.k-mac svg{color:#55525F}.kcard.k-printer svg{color:#0E7490}.kcard.k-other svg{color:#C2410C}
+.tag.kd{background:var(--surface2);color:var(--muted)}
+.tag.kd.k-mobile{color:#1F7A45}.tag.kd.k-windows{color:#3B5BDB}.tag.kd.k-printer{color:#0E7490}.tag.kd.k-other{color:#C2410C}
+
+/* กล่องเครื่องที่บล็อก MAC: กล่องดำ */
+#blockedCard{background:var(--tile-ink);color:#F4F3F8}
+#blockedCard .muted,#blockedCard .small{color:#C9C6D6}
+#blockedCard th{background:var(--tile-ink);color:#A9A5B8;border-bottom-color:rgba(255,255,255,.12)}
+#blockedCard td{border-bottom-color:rgba(255,255,255,.08)}
+#blockedCard .tag.bad{background:rgba(255,138,138,.18);color:#FFB3B3}
+#blockedCard .tag.on{background:rgba(110,231,160,.16);color:#A7F3C5}
+#blockedCard .btn{background:rgba(255,255,255,.1);color:#fff;box-shadow:none}
+#blockedCard .btn:hover{background:rgba(255,255,255,.18)}
+#blockedCard .copy-mac{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08)}
+
+/* แจ้งเตือน / drawer */
+.notice{background:var(--tile-butter)}
+.notice.info{background:var(--tile-blue)}
+.warnbox{background:var(--bad-soft);border-color:#F5B5B5}
+.warnbox b{color:#9F1D1D}
+.drawer .backdrop{background:rgba(30,27,46,.35)}
+.drawer .panel{background:var(--bg);border-left:0}
+.close{background:#FFFFFF;color:var(--muted)}
+.close:hover{background:var(--surface2);color:var(--text)}
+.seg{background:var(--surface2)}
+.seg button.on{background:var(--tile-ink);color:#fff}
+.spin{border-color:var(--surface3);border-top-color:var(--link)}
+#blockedCard b,#blockedCard td{color:#F4F3F8}
+#blockedCard .unk{color:#C9C6D6}
+#blockedCard .mono{color:#E4E2EC}
